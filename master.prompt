@@ -1,0 +1,241 @@
+# Skarvo: a portfolio where one live 3D snowboard rides through the whole page (exact recreation brief)
+
+Build a single-page, scroll-driven portfolio for a fictional website builder called **Nils Skarvo**. One **real-time 3D snowboard (three.js)** is on screen from the first second to the last. It carves in on dark snow, rides past six project pictures, turns, is seen from straight above, leaps onto the edge of a light diagonal section, slides down that edge, stands up next to the price, then lies down, rolls once and flies into a warm night scene where it lands on the snow.
+
+It is always the **same board**. It never disappears, is never swapped and never fades. Everything is driven by the scroll position and plays backwards when the visitor scrolls up.
+
+Sections: **1. Intro**, **2. Runs** (six projects), **3. Price** (light), **4. Booking** (night scene). The page stops at the last one; it does not loop.
+
+No video is used. Recreate it exactly as described: every element, text, colour, size, position, font, asset and motion value.
+
+---
+
+## 1. Tech and page structure
+
+- One `index.html`, one module script. The only library is **three.js 0.170** (`https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js`), plus its GLTFLoader and RoomEnvironment if you load the bindings as a GLB.
+- `<title>skarvo</title>`, `lang="en"`, description "Nils Skarvo builds websites. Scroll and a snowboard rides through six of them.", theme colour #1B1A18, viewport `width=device-width,initial-scale=1,viewport-fit=cover`.
+- **Body order:** skip link "Jump to the runs" (hidden above the top edge until focused, amber box), an empty spacer that gives the page its scroll length, one fixed full-screen WebGL canvas (`touch-action: pan-y`), then fixed layers for the intro text, project labels, price, closing text, the bar in light, the same bar in dark, the full-screen project view and a slim scrollbar.
+- All layers are `position: fixed; inset: 0; overflow: hidden; pointer-events: none`; only links and buttons take clicks. The project view is z-index 5, the scrollbar 4, the bars 2 to 3.
+- **The canvas is drawn in passes each frame,** clearing depth between them: snow world with pictures and titles; light diagonal section; night picture; contact shadow; board. The board is therefore always in front of everything except the page text.
+- Renderer: antialias, neutral tone mapping, soft PCF shadows (one 1024 shadow map on the key light), clear colour #1B1A18.
+- The native scrollbar is hidden. The page is scroll-locked until the board has ridden in.
+
+## 2. Assets
+
+| Asset | Link | Use |
+|---|---|---|
+| Sheet A, 2×2, 2048 × 1360 | `https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261231_122717_bd6a83f8-3cd3-4177-8beb-b5e37443c668.png&w=2048&q=85` | Top left: dark timber cabin in snow. Top right: timber room with a lounge chair. Bottom right: touring bicycle. Bottom left is unused |
+| Sheet B, 2×2, 2048 × 1360 | `https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261231_122722_078bfead-8d52-42e8-8603-beb38f752f3c.png&w=2048&q=85` | Top left: steaming hill bath. Top right: glass lamp. Bottom left: observatory dome under stars. Bottom right is unused |
+| Night scene, wide, 2400 px | `https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261231_122729_36661b0a-ea88-4da4-9865-a4d58430ff86.png&w=2400&q=85` | Closing scene on landscape screens: ski-lift station with a warm lamp, groomed snow |
+| Night scene, tall, 1360 × 2048 | `https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261231_122734_2f2b6d5c-cdb8-4ac8-ab9e-a9da67091ce7.png&w=1360&q=85` | Closing scene on upright screens |
+
+**Cutting the sheets.** Each quarter is 1024 × 680. Load each sheet once with `crossOrigin = "anonymous"`, then draw a 1016 × 635 piece onto a canvas, starting 4 px from the left and 22 px from the top of its quarter. Use those six pictures for the 3D panels, the cursor trail and the full-screen view.
+
+Everything else (board, bindings, snow, spray, titles, shadows) is made in code.
+
+## 3. Fonts and colours
+
+**Fonts** (Google Fonts): `https://fonts.googleapis.com/css2?family=DM+Mono&family=Schibsted+Grotesk:wght@600&display=block`
+
+- **Schibsted Grotesk 600:** the name, all headings, project titles, the word on the base of the board. Letter spacing -0.045em, line height 1.04.
+- **DM Mono 400:** everything else. Letter spacing 0.02em, line height 1.4. Bars, labels and buttons are uppercase.
+- Wait for both fonts before starting: the project titles and the board artwork are painted with them.
+
+| Name | Value | Use |
+|---|---|---|
+| Stage | #1B1A18 | Dark background, fog |
+| Paper | #EDECE7 | Light section, text on dark |
+| Ink | #0C0C0B | Text on light |
+| Amber | #FFBA19 | "Plan your build", project numbers, main button, focus ring |
+
+**Unit:** `u` = the smaller of (viewport width / 1440) and (viewport height / 810). **Side padding** `pad` = max(20 px, 2.36vw). Body text = max(12 px, 14u). The soft easing used for hovers and fades is `cubic-bezier(.2,.7,.2,1)`.
+
+## 4. Every text, exactly
+
+- **Bar, top left:** "Nils Skarvo / Site builder" (link to the top)
+- **Bar, top right:** "Intro", "Runs", "Price", "Booking", then in amber "Plan your build" (`mailto:nils@skarvo.example`)
+- **Bar, bottom:** left is a status line, centre "Carve gently or speed up for tricks", right "Two spring starts are open"
+- **Status line:** "(01) Oslo or online" in the intro; "<project> / Large view" during the runs (a button that opens the picture); "(03) One fee" from the turn to the price; "(04) Booking" in the last scene
+- **Intro:** "skarvo", then two lines: "Quiet websites with a fast finish." / "Push off and see six of them on the slope."
+- **Price:** "Top to bottom." / "One fixed price.", "$1,800 flat", button "Hold your month" (goes to Booking)
+- **Booking:** "Clear slope ahead.", button "Plan your build"
+- **Project view:** a "Close" button. **Touch hint:** "Flick the board"
+
+| No. | Title | Left label | Second label | Side of picture | Snow glow |
+|---|---|---|---|---|---|
+| 01 | Fjellro | Mountain cabins | Site / Booking | left | #4a5570 |
+| 02 | Hyllva | Timber rooms | Site / Shop | right | #6b4a2c |
+| 03 | Dampra | Hill baths | Site / Tickets | left | #3d5562 |
+| 04 | Velorn | Touring bikes | Shop / Film | right | #3a3f40 |
+| 05 | Glimra | Glass lamps | Shop / 3D | left | #7a4f22 |
+| 06 | Astrel | Sky station | Site / Map | right | #33466a |
+
+The left label starts with the number in amber: "(01) Mountain cabins".
+
+## 5. Layout of the text (desktop, 1440 × 810)
+
+- **Bar:** header 20u + 4 px from the top, footer the same from the bottom, both `pad` from the sides. Nav gap 20u + 2 px. Links fade to 60% on hover in 0.25 s.
+- **The bar exists twice,** once in paper and once in ink. Each copy is clipped along the live edge of the light diagonal, so letters change colour exactly on the edge. The ink copy's footer is 62% opaque. In ink, "Plan your build" is ink too.
+- **"skarvo":** right-aligned to `pad`, top 48u + 14 px. Font size about 300u, then fitted so the word is min(52.5% of the width, 105% of the height) wide and the font is at most 36% of the height. Letter spacing -0.05em, line height 0.95.
+- **Intro lines:** right-aligned block, bottom 136u, max(17 px, 28u), line height 1.34, letter spacing -0.035em, no wrapping.
+- **Price:** heading at left 30.5%, top 33%, 117u. Hairline (ink, 42%) at 71.5%, from 30.5% to 3.7% before the right edge. "$1,800 flat" at left 30.5%, top 77%, max(22 px, 34u). Button at right 8%, top 75.6%: outlined 1 px ink, max(48 px, 56u) tall, padding 33u + 6 px, max(13 px, 17u) text; hover fills it with ink and turns the text to paper in 0.3 s.
+- **Booking:** heading at left 3.5%, top 22.5%, 92u. Button at left 3.5% + 4 px, top 42%, amber with ink text; hover turns it paper.
+
+## 6. The board and bindings
+
+Units: the board is **0.8 long** (x), its waist is **0.127** wide, **0.0056** thick.
+
+- **Outline:** half width = 0.0635 + 0.0075·(|x|/0.3)² up to |x| = 0.3; beyond that it closes in a superellipse with exponent 2.25 to the tip at 0.4. Both ends are identical.
+- **Side profile:** a slight camber of 0.0014 in the middle; past |x| = 0.27 nose and tail rise by 0.042·((|x| − 0.27)/0.13)^1.9.
+- **Top sheet:** warm brown #6c5c51 with about 2,600 very faint light and dark horizontal grain streaks. Roughness 0.5, thin clear coat 0.25.
+- **Base:** #5F5548 with the same grain and the word "skarvo" lengthwise, large, in paper at 86%, readable from below. Roughness 0.36, clear coat 0.3.
+- **Edges:** a thin steel edge (#8d8a84, metal) at the bottom and an orange-brown wood core (#B5743C) above it. This orange line around the board matters.
+- **Two bindings,** at x = ±0.138, turned ±0.16 rad outwards, each about 0.057 wide, 0.13 deep and 0.13 high. Every one has a rounded base plate, a ribbed rubber foot pad, a round centre disc with four screws, side rails joining into a heel cup, a **tall curved high back leaning forward with two rounded openings**, a wide **amber ankle strap with 17 ribs** arched over the instep, a slim black toe strap, a buckle and small metal pivots. Colours: black #2b2927 (roughness 0.44), rubber #1b1a19 (0.75), amber #E79A12 (0.52), metal #a19d96 (metal, 0.34). Bevel all edges and darken the corners slightly.
+- An invisible box around board and bindings catches the pointer.
+
+**Light, three setups,** each with key, rim, fill and a soft room environment. Positions are directions from the board:
+
+| Where | Key | Rim | Fill | Environment |
+|---|---|---|---|---|
+| Snow | (-.5, .95, -.42) #fff1e2, 1.55 | (.8, .35, -.9) #ffe9d2, 2.4 | (-.2, .35, 1) #e4e2ea, .30 | .22 |
+| Light section (relative to the camera) | (-.5, .75, 1) white, 1.75 | (.9, .2, .3) #fff4e4, .7 | (0, -.6, .8) white, .5 | .42 |
+| Night scene | (.5, .5, -.7) #ffc287, 1.35 | (-.8, .4, -.5) #7f8fb4, .35 | (.1, .5, 1) #d8a878, .22 | .13 |
+
+## 7. The snow
+
+- One large plane, dense near the board and stretched far away, displaced in the vertex shader; normals are rebuilt per pixel from the same height function. Relief is three layers of tiling value noise (heights about 0.017, 0.0042 and 0.0016).
+- **The world moves, not the board:** distance travelled T is added to the snow's x coordinate. T = scroll in px × 0.8 / 520 up to the end of the runs, then 40% of that speed until the light section begins. When the scrolling stops, the snow stops.
+- **The carved track** follows the board: a groove about 0.14 wide with fine lengthwise lines and raised, crumbly banks of about 0.02, higher on the outer side. In the intro it comes from a **turn with a radius of 0.92** that sweeps in from the top right and curls round to the board's tail. After that it is a straight line behind the board.
+- **Light on the snow:** a low light from behind left for the relief, a soft pool of light around the board that fades to #1B1A18 with distance, tiny glints, and a coloured glow under the current picture in the project's glow colour.
+- **Board shadow:** a soft rounded rectangle under the board that softens and fades as the board rises.
+- **Spray:** 5,200 points along the board's edges. Their place on the arc comes from distance travelled and their height from speed, so they freeze when the scrolling stops and rewind when it goes back. A little stays in the air in the intro. A landing adds a puff of 900 points lasting 0.55 s.
+- Add a tiny amount of screen noise so the dark gradients don't band.
+
+## 8. Scroll map
+
+Lengths in px at 1440 × 810. H is the viewport height, W the width.
+
+| Part | Length |
+|---|---|
+| Intro to the first project | 900 |
+| Each project to the next | 650 (450 on upright screens), five steps |
+| After the last project | 420 |
+| Board turns, camera drops back | 2,600 |
+| Camera rises to straight above | 1,200 |
+| Pause | 200 |
+| Light section rises from the bottom to 28% of H | 0.72 H |
+| Board leaps and slides down the edge; the section stands still | 1,700 |
+| Light section rises to its resting place | 28% of H minus the resting height |
+| Price stands still | 900 |
+| Price to night scene | 1,600 |
+| Night scene stands still | 500 |
+
+That is about 14,330 px in total. The diagonal's left end is at height LT and it drops by **27% of W** from left to right (30% on upright screens). At rest LT = 17% of H − 27% of W (upright: 10% of H − 30% of W), so only a dark corner is left at the top right.
+
+**The page is exactly where the scroll is.** S = `scrollY`, with no smoothing library, no speed limit, no waiting and no snapping. The light section, its edge, the price text and the growing night scene are placed directly from S, so they move 1:1 with the visitor's scroll. **Only the board and the camera ease**, each on its own follower or short clock (below and in sections 13 and 14). Simulate in steps of at most 1/60 s.
+
+LT = 28% of H + max(0, start of the stop − S) − clamp(S − end of the slide, 0, remaining rise).
+
+**Fast scrolling pulls the board along.** Its timed moves run by themselves, but each also has a minimum progress tied to the scroll, so the board is never left behind: the leap is complete at the latest after 70% of the 1,700 px slide, and the stand-up at the latest 0.2 H before the section rests. While the board rides the edge, its contact point never goes above 24% of H (blended over 50 px), so it cannot leave the screen at any speed.
+
+Menu links scroll with an ease-in-out cubic lasting 0.5 s + 0.22 ms per px, between 0.6 and 2.6 s. Wheel, touch or a key interrupts them.
+
+**Followers.** Each value eases to its target with 1 − e^(−k·dt): intro to side view k = 3.2; project position k = 4; turn k = 3.2 (7 going back); top view k = 3 (6 going back).
+
+## 9. Loading and entrance
+
+1. A dark screen with **"skarvo" small in the middle** (20% size, 40% on upright screens), grey #7C7B76. A white fill moves through the letters from left to right with the real loading progress, over at least 1 s.
+2. When it is full, wait 0.12 s. Then the word **grows and travels to its place** in 0.85 s with a strong ease-in-out (power of 4), scaled exponentially.
+3. At 45% of that move the **board rides in from the left** and brakes for 1.35 s (cubic ease-out), throwing spray.
+4. 0.45 s after the board starts, the text fades in over 0.7 s, each piece 0.08 s after the one before: brand, nav, intro lines, status, centre, right. Scrolling unlocks.
+
+## 10. Cameras in the dark part
+
+All looks are at the board, field of view 20° (29° for turn and top view). Blend position, distance (logarithmically) and angle together with smoothstep.
+
+| View | Elevation | Side angle | Framing |
+|---|---|---|---|
+| Intro | 25° (28° upright) | 29° | Board diagonal from left to lower centre, about half the width, centre at 32.5% across and 65.5% down |
+| Runs | 7° (9° upright) | 0° | Board side on, about 40% of the width, low in the frame |
+| Turn | 16° | 0° | Camera drops back; the board turns 90° to point away from the viewer |
+| Top | 90° | 0° | Straight down, 4.3 away. The board slides 0.42 to the right |
+
+## 11. Runs: six projects
+
+- Six pictures (1.3 × 0.8125) stand on a ring of radius 2.2 behind the board, one radian apart (1.17 upright). Scrolling turns the ring from right to left. Odd ones sit left of centre and even ones right, at ±0.545, scaled 0.95, with their lower edge just above the snow.
+- In the intro they lie down and are invisible; between the intro and the first project they **tip up from the floor** and fade in.
+- **The big title stands next to its picture and farther back** (0.36 behind), so title and picture move at different speeds and cross. It starts behind the picture's inner edge. The title is paper, about 0.45 high, and fades with distance: 1 − 1.25 × distance, smoothstep.
+- The current picture is fully lit and in colour. Neighbours fall to 20% brightness and turn grey.
+- **Bend:** while scrolling, pictures bow like cloth, by 1 − e^(−(v/2.6)²) with v in pictures per second; it builds at rate 14 and relaxes at 9.
+- Below each picture is a faint mirror image on the snow that fades out quickly.
+- **Labels** follow the 3D pictures: the left one above the picture's left corner, the second above the title. They fade out before they reach the header.
+- **Hover:** the picture under the cursor gets a soft ripple and a slight magnification around the cursor, and a pointer cursor.
+- **Click** the picture, or the status line, and it **grows from its exact place to full screen** in 0.62 s, `cubic-bezier(.6,0,.15,1)`. The title (150u) fades in at the bottom left, its labels at the bottom right, "Close" at the top right, each after 0.35 s, over a soft dark gradient. Close, Escape or a click on the picture shrinks it back in 0.52 s. Clicking a side picture scrolls to it.
+
+## 12. Tricks
+
+Real gravity (9.81), a 0.075 s pop from the tail, then a flight whose length follows from the height. Heights and rotations:
+
+| Trick | Height | Roll | Spin | Gesture on the board |
+|---|---|---|---|---|
+| Jump | .26 | 0 | 0 | Tap, or pull down and let go |
+| Roll | .30 | 360° | 0 | Flick right |
+| Mixed | .32 | 360° | 180° | Flick left |
+| Half turn | .31 | 0 | 180° | Flick up |
+| Big | .36 | 360° | 360° | Flick up diagonally, or draw a circle |
+| Hard | .38 | 360° | −180°, tipped 62° | Flick down diagonally |
+
+- The nose rises first, the roll takes 60% of the flight and the spin 66%, both overshoot by 3.5° and settle, and the board lifts itself enough never to touch the snow mid-roll. It lands level with a small nod and a puff of snow.
+- **Press and hold** one end: the other end lifts, up to 24°, following the pointer, and springs back on release.
+- **Automatic:** when the visitor scrolls faster than 1,600 px per second, one random trick plays every 500 px, never the same twice in a row. Two of the options are a short balance on nose or tail.
+- The cursor is a hand over the board and a closed hand while dragging. Dragging works in the price and booking sections too. On touch, a drag that starts on the board does not scroll the page.
+
+## 13. Light section and price
+
+1. The paper section rises behind its straight diagonal edge, over the snow. The snow scene gets 55% darker behind it.
+2. When it stops, the board **leaps in 0.62 s**: a 27° crouch for 0.09 s, then an arc to the edge while it turns to stand on its tail, leaning 56.5° so that its base with "skarvo" faces the viewer. It shrinks to 82%.
+3. On landing the edge **wobbles**: 11 px × e^(−11t) × sin(34t). The board nods 8° and settles.
+4. Scrolling now makes the board **slide down the edge**, from 16% to 36% of the width (22% to 62% upright), following the scroll with k = 5, at most 0.7 of the slide per second.
+5. The section rises further. Once it is within 0.5 H of its resting place, and the slide is 90% done or the section has already risen by 0.25 H, the board tips back 12° and **swings over to stand upright by the price**, top side to the viewer: centre at 16.2% across and 52.5% down, 70% of the height tall. The swing takes about 0.47 s, starts and stops softly (critically damped, rate 20), arcs up slightly, and ends with a small bounce in size (5%) and angle (5°). A soft shadow appears on the paper.
+6. The price text fades in while the section rises, and moves with it.
+7. **Cursor trail:** moving the mouse over the paper leaves small project pictures, 256 × 160, one for every 20 px of movement. Each fades in over 0.4 s while growing from 86%, holds until 0.6 s, and fades out by 1 s. Ten in total, reused.
+
+Scrolling back reverses the leap and the stand-up at double speed.
+
+## 14. From the price to the night scene
+
+g is the progress through the 1,600 px. **The same board stays in front the whole time.**
+
+1. **g 0 to .15:** the price text fades out. The bars fade too. The paper dims to 70% by g = .22.
+2. **From g = .02:** the board leaves its place, turns to lie **side on with the bindings up**, and does **one full roll around its length** on the way. It waits at 60% across, 20.5% down, 32% of the width long (upright: centre, 24% down, 72% long), turned 14° and seen slightly from above. This runs by itself in 0.9 s; a faster scroll pulls it along so that it is finished by g = .32.
+3. **g .16 to .26:** the night picture fades in below it, small: 20% of the screen, centred at 62% across and 62% down (upright: 50%).
+4. **g .19 to .99:** the picture **grows to full screen**, width = 0.2 × 5^smoothstep, its centre moving to the middle of the screen. The closing heading and button are inside it and scale with it. Its brightness goes from .72 to 1.
+5. **When it is 58% of the screen wide,** the board flies into it in 0.6 s (sooner if the scroll is faster: finished when the picture is 95% wide): 1 − (1 − t)², softened by a critically damped spring at rate 15. It heads for a point 6 cm above its resting place **in the picture**, takes the picture's scale and perspective, and its light changes from the light-section setup to the night setup on the way.
+6. It **drops** the last 6 cm with gravity, bounces twice, barely, and a soft contact shadow appears in 0.12 s.
+7. **At rest:** centre at 70% across, 76.5% down, 40% of the width long, turned 19° (upright: 50%, 80%, 80%). The night camera has a 26° field of view and looks down 14° (17° upright).
+8. **g .83 to .89:** the bars return, all in light colours. The status line reads "(04) Booking".
+
+The picture is cropped like `object-fit: cover`, anchored 70% across and 12% up on wide screens and 62% across on upright ones, so the lamp stays in view. Going back, all timed moves run at 1.5 × speed.
+
+## 15. Scrollbar and touch hint
+
+- A slim thumb at the right edge: 4 px wide, 3 px from the edge, warm grey at 55%, at least 40 px tall; 8 px and 90% on hover. It can be dragged, and clicking the track jumps there.
+- **Touch, upright, at least 620 px tall:** a pill-less outlined box at 17.5% from the bottom, centre, "Flick the board" between two small arrows. It shows in the intro and the runs and disappears for good after the first flick.
+
+## 16. Phone, tablet and low screens
+
+**Upright, up to 820 px wide** (`u` = width / 620, body 12 px): only the brand (without "/ Site builder"), "Plan your build" and the centred footer line stay in the bars. The name is at the top left, top 58 px, as wide as the screen allows. Intro lines bottom left, 74 px from the bottom, min(20 px, 4.6vw). Pictures are centred with the title **above** them and the labels above the title. In the price section **the board lies horizontally above the text**, 80% of the width long, centred at 28.5% of the height. Heading at 46%, min(13vw, 8.4vh); line at 67%; price at 69.5%, 24 px; full-width button at 77.5%. Booking heading at 11.5%, min(10.4vw, 8vh), with the button under it.
+
+**Upright, 600 to 820 px wide:** the full nav and all three footer texts return, body 14 px, name 30vw, intro lines 24 px at 96 px from the bottom.
+
+**Phone on its side (up to 480 px tall):** bars 8 px from the edges, name at 40 px, intro lines at 44 px, buttons 40 px tall.
+
+No text below 11 px, no sideways scrolling, nothing overlapping at any size from 320 × 568 to 2560 × 1440.
+
+## 17. Speed and reduced motion
+
+- Pixel ratio at most 1.5 (2 on upright screens, 1.25 above 2.6 million px). If frames take longer than 22 ms while things move, drop to 80% and then 64% sharpness, but change it only while the page rests. **Never resize the canvas during a scroll;** each resize is a visible hitch.
+- Draw every part once before the entrance. Skip the snow under the light section. Stop drawing 1.2 s after everything has settled.
+- **`prefers-reduced-motion`:** no entrance, no tricks, no bending, no CSS transitions. Every value jumps straight to its scroll position and the night scene appears at full size.
+- If WebGL is missing, show the name, the intro lines and the bars on the dark background.
+- The canvas has the label "A snowboard riding on snow. Drag it to do tricks." The project view is a modal dialog that takes focus and gives it back.

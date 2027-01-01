@@ -1,0 +1,3636 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="Nils Skarvo builds websites. Scroll and a snowboard rides through six of them.">
+  <meta name="theme-color" content="#1B1A18">
+  <title>skarvo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Schibsted+Grotesk:wght@600&display=block"
+    rel="stylesheet">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --stage: #1B1A18;
+      --paper: #EDECE7;
+      --ink: #0C0C0B;
+      --amber: #FFBA19;
+      --loader-grey: #7C7B76;
+      --ease: cubic-bezier(.2, .7, .2, 1);
+      --u: 1px;
+      --pad: max(20px, 2.36vw);
+      --body: max(12px, calc(14 * var(--u)));
+      --bar-top: calc(20 * var(--u) + 4px);
+      --bar-bot: calc(20 * var(--u) + 4px);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background: var(--stage);
+      color: var(--paper);
+      font-family: 'DM Mono', monospace;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      overflow-x: hidden;
+      overscroll-behavior: none;
+    }
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    body {
+      background: var(--stage);
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body.scroll-locked {
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    .display-font {
+      font-family: 'Schibsted Grotesk', sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.045em;
+      line-height: 1.04;
+    }
+
+    .mono-upper {
+      font-family: 'DM Mono', monospace;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      line-height: 1.4;
+    }
+
+    /* Skip link */
+    .skip-link {
+      position: fixed;
+      top: -100px;
+      left: var(--pad);
+      z-index: 100;
+      background: var(--amber);
+      color: var(--ink);
+      padding: 10px 16px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      border-radius: 2px;
+      transition: top 0.2s var(--ease);
+    }
+
+    .skip-link:focus {
+      top: 12px;
+      outline: 2px solid var(--paper);
+      outline-offset: 2px;
+    }
+
+    /* Scroll spacer */
+    #spacer {
+      position: relative;
+      width: 100%;
+      height: 14330px;
+      pointer-events: none;
+    }
+
+    /* Fixed WebGL canvas */
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+      touch-action: pan-y;
+    }
+
+    /* Generic fixed layers */
+    .layer {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .layer a,
+    .layer button {
+      pointer-events: auto;
+    }
+
+    .layer a:focus-visible,
+    .layer button:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 3px;
+    }
+
+    /* Intro layer */
+    #intro-layer {
+      z-index: 1;
+    }
+
+    #wordmark-wrap {
+      position: fixed;
+      top: 0;
+      left: 0;
+      transform-origin: center center;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    #wordmark {
+      font-family: 'Schibsted Grotesk', sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.05em;
+      line-height: 0.95;
+      white-space: nowrap;
+      position: relative;
+      color: var(--paper);
+      display: inline-block;
+    }
+
+    #wordmark .wm-base {
+      color: var(--loader-grey);
+    }
+
+    #wordmark .wm-fill {
+      position: absolute;
+      inset: 0;
+      color: var(--paper);
+      clip-path: inset(0 100% 0 0);
+      white-space: nowrap;
+    }
+
+    #wordmark.loaded .wm-base {
+      visibility: hidden;
+    }
+
+    #wordmark.loaded .wm-fill {
+      clip-path: inset(0 0 0 0);
+    }
+
+    #intro-lines {
+      position: fixed;
+      right: var(--pad);
+      bottom: calc(136 * var(--u));
+      text-align: right;
+      font-family: 'Schibsted Grotesk', sans-serif;
+      font-weight: 600;
+      font-size: max(17px, calc(28 * var(--u)));
+      line-height: 1.34;
+      letter-spacing: -0.035em;
+      color: var(--paper);
+      white-space: nowrap;
+      opacity: 0;
+      will-change: opacity, transform;
+    }
+
+    /* Project labels layer */
+    #labels-layer {
+      z-index: 1;
+    }
+
+    .proj-label-group {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .proj-lbl {
+      position: fixed;
+      top: 0;
+      left: 0;
+      font-family: 'DM Mono', monospace;
+      font-size: var(--body);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      line-height: 1.4;
+      color: var(--paper);
+      white-space: nowrap;
+      transform: translate3d(-9999px, -9999px, 0);
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    .proj-lbl .num {
+      color: var(--amber);
+    }
+
+    /* Price layer */
+    #price-layer {
+      z-index: 1;
+    }
+
+    #trail-layer {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .trail-item {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 256px;
+      height: 160px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translate3d(-9999px, -9999px, 0) scale(0.86);
+      will-change: transform, opacity;
+      object-fit: cover;
+      border-radius: 1px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+    }
+
+    #price-content {
+      position: fixed;
+      inset: 0;
+      color: var(--ink);
+      opacity: 0;
+      will-change: opacity, transform;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    #price-heading {
+      position: fixed;
+      left: 30.5%;
+      top: 33%;
+      font-family: 'Schibsted Grotesk', sans-serif;
+      font-weight: 600;
+      font-size: calc(117 * var(--u));
+      letter-spacing: -0.045em;
+      line-height: 1.04;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    #price-hairline {
+      position: fixed;
+      left: 30.5%;
+      right: 3.7%;
+      top: 71.5%;
+      height: 1px;
+      background: rgba(12, 12, 11, 0.42);
+    }
+
+    #price-amount {
+      position: fixed;
+      left: 30.5%;
+      top: 77%;
+      font-family: 'Schibsted Grotesk', sans-serif;
+      font-weight: 600;
+      font-size: max(22px, calc(34 * var(--u)));
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    #price-btn {
+      position: fixed;
+      right: 8%;
+      top: 75.6%;
+      height: max(48px, calc(56 * var(--u)));
+      padding: 0 calc(33 * var(--u) + 6px);
+      background: transparent;
+      border: 1px solid var(--ink);
+      color: var(--ink);
+      font-family: 'DM Mono', monospace;
+      font-size: max(13px, calc(17 * var(--u)));
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
+      white-space: nowrap;
+    }
+
+    #price-btn:hover {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    /* Booking layer */
+    #booking-layer {
+      z-index: 1;
+    }
+
+    #booking-wrap {
+      position: fixed;
+      inset: 0;
+      transform-origin: center center;
+      opacity: 0;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    #booking-heading {
+      position: fixed;
+      left: 3.5%;
+      top: 22.5%;
+      font-family: 'Schibsted Grotesk', sans-serif;
+      font-weight: 600;
+      font-size: calc(92 * var(--u));
+      letter-spacing: -0.045em;
+      line-height: 1.04;
+      color: var(--paper);
+      white-space: nowrap;
+      text-shadow: 0 2px 24px rgba(0, 0, 0, 0.32);
+    }
+
+    #booking-btn {
+      position: fixed;
+      left: calc(3.5% + 4px);
+      top: 42%;
+      height: max(48px, calc(56 * var(--u)));
+      padding: 0 calc(33 * var(--u) + 6px);
+      background: var(--amber);
+      border: none;
+      color: var(--ink);
+      font-family: 'DM Mono', monospace;
+      font-size: max(13px, calc(17 * var(--u)));
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
+      white-space: nowrap;
+    }
+
+    #booking-btn:hover {
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    /* Dual bars (light = paper, dark = ink) */
+    .bar-layer {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      font-family: 'DM Mono', monospace;
+      font-size: var(--body);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      line-height: 1.4;
+      will-change: clip-path, opacity;
+    }
+
+    #bar-light {
+      z-index: 2;
+      color: var(--paper);
+    }
+
+    #bar-dark {
+      z-index: 3;
+      color: var(--ink);
+      clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%);
+    }
+
+    .bar-header {
+      position: fixed;
+      top: var(--bar-top);
+      left: var(--pad);
+      right: var(--pad);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: none;
+    }
+
+    .bar-brand {
+      color: inherit;
+      text-decoration: none;
+      white-space: nowrap;
+      pointer-events: auto;
+      transition: opacity 0.25s var(--ease);
+      background: none;
+      border: none;
+      font: inherit;
+      text-transform: uppercase;
+      letter-spacing: inherit;
+      cursor: pointer;
+    }
+
+    .bar-brand:hover {
+      opacity: 0.6;
+    }
+
+    .bar-nav {
+      display: flex;
+      align-items: center;
+      gap: calc(20 * var(--u) + 2px);
+      pointer-events: none;
+    }
+
+    .bar-nav a,
+    .bar-nav button {
+      color: inherit;
+      text-decoration: none;
+      white-space: nowrap;
+      pointer-events: auto;
+      background: none;
+      border: none;
+      font: inherit;
+      text-transform: uppercase;
+      letter-spacing: inherit;
+      cursor: pointer;
+      transition: opacity 0.25s var(--ease);
+    }
+
+    .bar-nav a:hover,
+    .bar-nav button:hover {
+      opacity: 0.6;
+    }
+
+    #bar-light .bar-cta {
+      color: var(--amber);
+    }
+
+    #bar-dark .bar-cta {
+      color: var(--ink);
+    }
+
+    .bar-footer {
+      position: fixed;
+      bottom: var(--bar-bot);
+      left: var(--pad);
+      right: var(--pad);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    #bar-dark .bar-footer {
+      opacity: 0.62;
+    }
+
+    .bar-status {
+      justify-self: start;
+      white-space: nowrap;
+      pointer-events: auto;
+      background: none;
+      border: none;
+      color: inherit;
+      font: inherit;
+      text-transform: uppercase;
+      letter-spacing: inherit;
+      cursor: default;
+      transition: opacity 0.25s var(--ease);
+    }
+
+    .bar-status.is-btn {
+      cursor: pointer;
+    }
+
+    .bar-status.is-btn:hover {
+      opacity: 0.6;
+    }
+
+    .bar-center {
+      justify-self: center;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .bar-right {
+      justify-self: end;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .bar-fade {
+      opacity: 0;
+    }
+
+    /* Touch hint */
+    #touch-hint {
+      position: fixed;
+      left: 50%;
+      bottom: 17.5%;
+      transform: translateX(-50%);
+      z-index: 3;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border: 1px solid rgba(237, 236, 231, 0.45);
+      color: var(--paper);
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s var(--ease);
+    }
+
+    #touch-hint.visible {
+      display: inline-flex;
+      opacity: 1;
+    }
+
+    /* Slim scrollbar */
+    #scrollbar {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 14px;
+      z-index: 4;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    #scroll-thumb {
+      position: fixed;
+      right: 3px;
+      top: 0;
+      width: 4px;
+      min-height: 40px;
+      background: rgba(180, 174, 162, 0.55);
+      border-radius: 2px;
+      pointer-events: none;
+      transition: width 0.2s var(--ease), background-color 0.2s var(--ease);
+    }
+
+    #scrollbar:hover #scroll-thumb,
+    #scrollbar.dragging #scroll-thumb {
+      width: 8px;
+      background: rgba(210, 204, 192, 0.9);
+    }
+
+    /* Full-screen project lightbox */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      visibility: hidden;
+      background: rgba(15, 14, 13, 0);
+      transition: background-color 0.45s var(--ease);
+    }
+
+    #lightbox.open {
+      pointer-events: auto;
+      visibility: visible;
+      background: rgba(15, 14, 13, 0.92);
+    }
+
+    #lightbox.closing {
+      pointer-events: none;
+      visibility: visible;
+      background: rgba(15, 14, 13, 0);
+    }
+
+    #lb-img {
+      position: fixed;
+      top: 0;
+      left: 0;
+      object-fit: cover;
+      cursor: zoom-out;
+      will-change: transform, width, height, top, left;
+      transform-origin: center center;
+    }
+
+    #lb-gradient {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(to top, rgba(12, 12, 11, 0.78) 0%, rgba(12, 12, 11, 0.1) 42%, rgba(12, 12, 11, 0.35) 100%);
+      opacity: 0;
+      transition: opacity 0.35s var(--ease);
+      pointer-events: none;
+    }
+
+    #lightbox.open.show-ui #lb-gradient {
+      opacity: 1;
+    }
+
+    #lb-close {
+      position: fixed;
+      top: var(--bar-top);
+      right: var(--pad);
+      background: none;
+      border: 1px solid rgba(237, 236, 231, 0.55);
+      color: var(--paper);
+      padding: 8px 16px;
+      font-family: 'DM Mono', monospace;
+      font-size: var(--body);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.35s var(--ease), background-color 0.25s var(--ease), color 0.25s var(--ease);
+      pointer-events: auto;
+    }
+
+    #lb-close:hover {
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    #lightbox.open.show-ui #lb-close {
+      opacity: 1;
+    }
+
+    #lb-title {
+      position: fixed;
+      left: var(--pad);
+      bottom: calc(var(--bar-bot) + 8px);
+      font-family: 'Schibsted Grotesk', sans-serif;
+      font-weight: 600;
+      font-size: max(42px, calc(150 * var(--u)));
+      letter-spacing: -0.045em;
+      line-height: 0.94;
+      color: var(--paper);
+      opacity: 0;
+      transition: opacity 0.35s var(--ease);
+      pointer-events: none;
+    }
+
+    #lightbox.open.show-ui #lb-title {
+      opacity: 1;
+    }
+
+    #lb-meta {
+      position: fixed;
+      right: var(--pad);
+      bottom: calc(var(--bar-bot) + 12px);
+      text-align: right;
+      font-family: 'DM Mono', monospace;
+      font-size: var(--body);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      line-height: 1.5;
+      color: var(--paper);
+      opacity: 0;
+      transition: opacity 0.35s var(--ease);
+      pointer-events: none;
+    }
+
+    #lb-meta .num {
+      color: var(--amber);
+    }
+
+    #lightbox.open.show-ui #lb-meta {
+      opacity: 1;
+    }
+
+    /* Upright / Portrait mobile & tablet */
+    body.upright #intro-lines {
+      right: auto;
+      left: var(--pad);
+      bottom: 74px;
+      text-align: left;
+      font-size: min(20px, 4.6vw);
+      white-space: normal;
+    }
+
+    body.upright.tablet #intro-lines {
+      font-size: 24px;
+      bottom: 96px;
+    }
+
+    body.upright:not(.tablet) .brand-role,
+    body.upright:not(.tablet) .nav-link,
+    body.upright:not(.tablet) .bar-status,
+    body.upright:not(.tablet) .bar-right {
+      display: none;
+    }
+
+    body.upright:not(.tablet) .bar-footer {
+      grid-template-columns: 1fr;
+    }
+
+    body.upright:not(.tablet) .bar-center {
+      font-size: 11px;
+    }
+
+    body.upright #price-heading {
+      left: var(--pad);
+      top: 46%;
+      font-size: min(13vw, 8.4vh);
+      white-space: normal;
+    }
+
+    body.upright #price-hairline {
+      left: var(--pad);
+      right: var(--pad);
+      top: 67%;
+    }
+
+    body.upright #price-amount {
+      left: var(--pad);
+      top: 69.5%;
+      font-size: 24px;
+    }
+
+    body.upright #price-btn {
+      left: var(--pad);
+      right: var(--pad);
+      top: 77.5%;
+      width: auto;
+    }
+
+    body.upright #booking-heading {
+      left: var(--pad);
+      top: 11.5%;
+      font-size: min(10.4vw, 8vh);
+      white-space: normal;
+    }
+
+    body.upright #booking-btn {
+      left: var(--pad);
+      top: auto;
+      margin-top: 0;
+    }
+
+    /* Low landscape screens (phone on its side <= 480px tall) */
+    @media (max-height: 480px) {
+      :root {
+        --bar-top: 8px;
+        --bar-bot: 8px;
+      }
+
+      #intro-lines {
+        bottom: 44px;
+      }
+
+      #price-btn,
+      #booking-btn {
+        height: 40px;
+      }
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+
+      *,
+      *::before,
+      *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+
+    /* Fallback if WebGL unavailable */
+    body.no-webgl #intro-lines,
+    body.no-webgl .bar-fade {
+      opacity: 1 !important;
+    }
+
+    body.no-webgl #wordmark .wm-base {
+      visibility: hidden;
+    }
+
+    body.no-webgl #wordmark .wm-fill {
+      clip-path: inset(0 0 0 0);
+    }
+  </style>
+</head>
+
+<body class="scroll-locked">
+  <a href="#runs" class="skip-link" id="skip-link">Jump to the runs</a>
+
+  <div id="spacer" aria-hidden="true"></div>
+
+  <canvas id="stage" aria-label="A snowboard riding on snow. Drag it to do tricks." role="img"></canvas>
+
+  <!-- Intro text layer -->
+  <div id="intro-layer" class="layer">
+    <div id="wordmark-wrap">
+      <h1 id="wordmark" aria-label="skarvo">
+        <span class="wm-base">skarvo</span>
+        <span class="wm-fill" aria-hidden="true">skarvo</span>
+      </h1>
+    </div>
+    <p id="intro-lines" class="bar-fade">
+      Quiet websites with a fast finish.<br>
+      Push off and see six of them on the slope.
+    </p>
+  </div>
+
+  <!-- Project labels layer -->
+  <div id="labels-layer" class="layer" aria-hidden="true"></div>
+
+  <!-- Price layer -->
+  <div id="price-layer" class="layer">
+    <div id="trail-layer" aria-hidden="true"></div>
+    <div id="price-content">
+      <h2 id="price-heading">Top to bottom.<br>One fixed price.</h2>
+      <div id="price-hairline" aria-hidden="true"></div>
+      <div id="price-amount">Let's deal</div>
+      <button id="price-btn" type="button">Hold your month</button>
+    </div>
+  </div>
+
+  <!-- Booking layer -->
+  <div id="booking-layer" class="layer">
+    <div id="booking-wrap">
+      <h2 id="booking-heading">Clear slope ahead.</h2>
+      <a id="booking-btn" href="mailto:nils@skarvo.example">Let's talk</a>
+    </div>
+  </div>
+
+  <!-- Bar: Light (paper #EDECE7) -->
+  <div id="bar-light" class="bar-layer">
+    <header class="bar-header">
+      <button type="button" class="bar-brand bar-fade" data-nav="top">Nils Skarvo<span class="brand-role"> / Site
+          builder</span></button>
+      <nav class="bar-nav bar-fade" aria-label="Primary">
+        <button type="button" class="nav-link" data-nav="intro">Intro</button>
+        <button type="button" class="nav-link" data-nav="runs">Runs</button>
+        <button type="button" class="nav-link" data-nav="price">Price</button>
+        <button type="button" class="nav-link" data-nav="booking">Booking</button>
+        <a class="bar-cta" href="mailto:nils@skarvo.example">Let's talk</a>
+      </nav>
+    </header>
+    <footer class="bar-footer">
+      <button type="button" class="bar-status bar-fade" id="status-light">(01) Oslo or online</button>
+      <div class="bar-center bar-fade">Carve gently or speed up for tricks</div>
+      <div class="bar-right bar-fade">Made by Dev Agnihotri</div>
+    </footer>
+  </div>
+
+  <!-- Bar: Dark (ink #0C0C0B), clipped to diagonal light section -->
+  <div id="bar-dark" class="bar-layer" aria-hidden="true">
+    <header class="bar-header">
+      <button type="button" class="bar-brand bar-fade" tabindex="-1" data-nav="top">Nils Skarvo<span class="brand-role">
+          / Site builder</span></button>
+      <nav class="bar-nav bar-fade">
+        <button type="button" class="nav-link" tabindex="-1" data-nav="intro">Intro</button>
+        <button type="button" class="nav-link" tabindex="-1" data-nav="runs">Runs</button>
+        <button type="button" class="nav-link" tabindex="-1" data-nav="price">Price</button>
+        <button type="button" class="nav-link" tabindex="-1" data-nav="booking">Booking</button>
+        <a class="bar-cta" tabindex="-1" href="mailto:nils@skarvo.example">Let's talk</a>
+      </nav>
+    </header>
+    <footer class="bar-footer">
+      <button type="button" class="bar-status bar-fade" tabindex="-1" id="status-dark">(01) Oslo or online</button>
+      <div class="bar-center bar-fade">Carve gently or speed up for tricks</div>
+      <div class="bar-right bar-fade">Made by Dev Agnihotri</div>
+    </footer>
+  </div>
+
+  <!-- Touch hint -->
+  <div id="touch-hint" aria-hidden="true">
+    <span>&larr;</span>
+    <span>Flick the board</span>
+    <span>&rarr;</span>
+  </div>
+
+  <!-- Full-screen project lightbox -->
+  <div id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+    <img id="lb-img" alt="">
+    <div id="lb-gradient" aria-hidden="true"></div>
+    <button type="button" id="lb-close">Close</button>
+    <h2 id="lb-title"></h2>
+    <div id="lb-meta"></div>
+  </div>
+
+  <!-- Slim scrollbar -->
+  <div id="scrollbar" aria-hidden="true">
+    <div id="scroll-thumb"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    /* =====================================================================
+       1. CONSTANTS, ASSETS, PROJECTS
+       ===================================================================== */
+    const URLS = {
+      sheetA: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261231_122717_bd6a83f8-3cd3-4177-8beb-b5e37443c668.png&w=2048&q=85',
+      sheetB: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261231_122722_078bfead-8d52-42e8-8603-beb38f752f3c.png&w=2048&q=85',
+      nightWide: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261231_122729_36661b0a-ea88-4da4-9865-a4d58430ff86.png&w=2400&q=85',
+      nightTall: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261231_122734_2f2b6d5c-cdb8-4ac8-ab9e-a9da67091ce7.png&w=1360&q=85',
+    };
+
+    const PROJECTS = [
+      { num: '01', title: 'Fjellro', left: 'Mountain cabins', second: 'Site / Booking', side: -1, glow: '#4a5570', sheet: 'A', qx: 0, qy: 0 },
+      { num: '02', title: 'Hyllva', left: 'Timber rooms', second: 'Site / Shop', side: 1, glow: '#6b4a2c', sheet: 'A', qx: 1, qy: 0 },
+      { num: '03', title: 'Dampra', left: 'Hill baths', second: 'Site / Tickets', side: -1, glow: '#3d5562', sheet: 'B', qx: 0, qy: 0 },
+      { num: '04', title: 'Velorn', left: 'Touring bikes', second: 'Shop / Film', side: 1, glow: '#3a3f40', sheet: 'A', qx: 1, qy: 1 },
+      { num: '05', title: 'Glimra', left: 'Glass lamps', second: 'Shop / 3D', side: -1, glow: '#7a4f22', sheet: 'B', qx: 1, qy: 0 },
+      { num: '06', title: 'Astrel', left: 'Sky station', second: 'Site / Map', side: 1, glow: '#33466a', sheet: 'B', qx: 0, qy: 1 },
+    ];
+
+    const STAGE_HEX = 0x1B1A18;
+    const PAPER_HEX = 0xEDECE7;
+    const INK_HEX = 0x0C0C0B;
+    const AMBER_HEX = 0xFFBA19;
+
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+
+    const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const damp = (cur, tgt, k, dt) => lerp(cur, tgt, 1 - Math.exp(-k * dt));
+    const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+    const easeInOutCubic = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeInOutQuart = t => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2);
+    const deg = THREE.MathUtils.degToRad;
+
+    /* DOM refs */
+    const spacer = document.getElementById('spacer');
+    const canvas = document.getElementById('stage');
+    const wordmarkWrap = document.getElementById('wordmark-wrap');
+    const wordmark = document.getElementById('wordmark');
+    const wmFill = wordmark.querySelector('.wm-fill');
+    const introLines = document.getElementById('intro-lines');
+    const labelsLayer = document.getElementById('labels-layer');
+    const trailLayer = document.getElementById('trail-layer');
+    const priceContent = document.getElementById('price-content');
+    const priceHeading = document.getElementById('price-heading');
+    const priceHairline = document.getElementById('price-hairline');
+    const priceAmount = document.getElementById('price-amount');
+    const priceBtn = document.getElementById('price-btn');
+    const bookingWrap = document.getElementById('booking-wrap');
+    const bookingHeading = document.getElementById('booking-heading');
+    const bookingBtn = document.getElementById('booking-btn');
+    const barLight = document.getElementById('bar-light');
+    const barDark = document.getElementById('bar-dark');
+    const statusLight = document.getElementById('status-light');
+    const statusDark = document.getElementById('status-dark');
+    const touchHint = document.getElementById('touch-hint');
+    const scrollbarEl = document.getElementById('scrollbar');
+    const scrollThumb = document.getElementById('scroll-thumb');
+    const skipLink = document.getElementById('skip-link');
+    const lightbox = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lb-img');
+    const lbClose = document.getElementById('lb-close');
+    const lbTitle = document.getElementById('lb-title');
+    const lbMeta = document.getElementById('lb-meta');
+
+    /* Viewport & scroll map state */
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    let upright = H > W && W <= 820;
+    let tabletUpright = upright && W >= 600;
+    let uUnit = upright ? W / 620 : Math.min(W / 1440, H / 810);
+    let SMap = {};
+
+    function computeScrollMap() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      upright = (W <= 820 && H > W * 0.95) || (W <= 600);
+      tabletUpright = upright && W >= 600;
+      uUnit = upright ? W / 620 : Math.min(W / 1440, H / 810);
+      document.documentElement.style.setProperty('--u', `${uUnit}px`);
+      document.body.classList.toggle('upright', upright);
+      document.body.classList.toggle('tablet', tabletUpright);
+
+      const introToFirst = 900;
+      const projStep = upright ? 450 : 650;
+      const afterLast = 420;
+      const turnLen = 2600;
+      const topLen = 1200;
+      const pauseLen = 200;
+      const diagRise = 0.72 * H;
+      const slideLen = 1700;
+      const dropRatio = upright ? 0.30 : 0.27;
+      const dropPx = dropRatio * W;
+      const restLT = (upright ? 0.10 * H : 0.17 * H) - dropPx;
+      const remainingRise = Math.max(0, 0.28 * H - restLT);
+      const priceHold = 900;
+      const toNight = 1600;
+      const nightHold = 500;
+
+      const s0 = 0;
+      const runsStart = s0 + introToFirst;
+      const runsEnd = runsStart + projStep * 5;
+      const afterRuns = runsEnd + afterLast;
+      const turnEnd = afterRuns + turnLen;
+      const topEnd = turnEnd + topLen;
+      const diagStart = topEnd + pauseLen;
+      const diagStop = diagStart + diagRise;
+      const slideEnd = diagStop + slideLen;
+      const restStart = slideEnd + remainingRise;
+      const priceEnd = restStart + priceHold;
+      const nightStart = priceEnd;
+      const nightEnd = nightStart + toNight;
+      const total = nightEnd + nightHold;
+
+      SMap = {
+        introToFirst, projStep, afterLast, turnLen, topLen, pauseLen,
+        diagRise, slideLen, dropRatio, dropPx, restLT, remainingRise,
+        priceHold, toNight, nightHold,
+        runsStart, runsEnd, afterRuns, turnEnd, topEnd,
+        diagStart, diagStop, slideEnd, restStart, priceEnd,
+        nightStart, nightEnd, total,
+        maxScroll: total,
+      };
+      spacer.style.height = `${Math.round(total + H)}px`;
+    }
+
+    computeScrollMap();
+
+    /* Wordmark sizing & layout positioning */
+    let wmTargetX = 0, wmTargetY = 0, wmTargetSize = 200;
+    function layoutWordmarkAndBooking() {
+      const pad = Math.max(20, 0.0236 * W);
+      const testSize = 300;
+      wordmark.style.fontSize = `${testSize}px`;
+      const rect = wordmark.getBoundingClientRect();
+      const baseW = Math.max(1, rect.width);
+
+      if (upright) {
+        const targetW = W - pad * 2;
+        const sizeByW = (testSize * targetW) / baseW;
+        const maxSize = tabletUpright ? Math.min(0.30 * W, 0.24 * H) : Math.min(sizeByW, 0.28 * H);
+        wmTargetSize = tabletUpright ? Math.min(sizeByW, 0.30 * W) : maxSize;
+        wordmark.style.fontSize = `${wmTargetSize}px`;
+        const fRect = wordmark.getBoundingClientRect();
+        wmTargetX = pad + fRect.width / 2;
+        wmTargetY = (H <= 480 ? 40 : 58) + fRect.height / 2;
+      } else {
+        const targetW = Math.min(0.525 * W, 1.05 * H);
+        const sizeByW = (testSize * targetW) / baseW;
+        wmTargetSize = Math.min(sizeByW, 0.36 * H);
+        wordmark.style.fontSize = `${wmTargetSize}px`;
+        const fRect = wordmark.getBoundingClientRect();
+        const topOffset = H <= 480 ? 40 : (48 * uUnit + 14);
+        wmTargetX = W - pad - fRect.width / 2;
+        wmTargetY = topOffset + fRect.height / 2;
+      }
+
+      if (upright) {
+        const bh = bookingHeading.getBoundingClientRect();
+        const padTop = Math.max(16, 0.025 * H);
+        bookingBtn.style.top = `${bh.top + bh.height + padTop}px`;
+      } else {
+        bookingBtn.style.top = '42%';
+      }
+    }
+
+    /* Check WebGL */
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+      });
+    } catch (e) {
+      document.body.classList.add('no-webgl');
+      document.body.classList.remove('scroll-locked');
+      layoutWordmarkAndBooking();
+      wordmark.classList.add('loaded');
+      wordmarkWrap.style.transform = `translate(${wmTargetX}px, ${wmTargetY}px) translate(-50%, -50%)`;
+      throw e;
+    }
+
+    renderer.setClearColor(STAGE_HEX, 1);
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.autoClear = false;
+
+    const getBasePR = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const cap = upright ? 2 : (W * H > 2600000 ? 1.25 : 1.5);
+      return Math.min(dpr, cap);
+    };
+    let qualityScale = 1.0;
+    let pendingQualityScale = null;
+    function applyCanvasSize() {
+      const pr = getBasePR() * qualityScale;
+      renderer.setPixelRatio(pr);
+      renderer.setSize(W, H, false);
+      canvas.style.width = `${W}px`;
+      canvas.style.height = `${H}px`;
+    }
+    applyCanvasSize();
+
+    /* PMREM Room Environment */
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    /* =====================================================================
+       2. ASSET LOADING & SHEET CUTTING
+       ===================================================================== */
+    const projectCanvases = new Array(6).fill(null);
+    const projectDataURLs = new Array(6).fill('');
+    const projectTextures = new Array(6).fill(null);
+    let nightWideImg = null;
+    let nightTallImg = null;
+    let nightWideTex = null;
+    let nightTallTex = null;
+
+    function createFallbackCanvas(p, idx) {
+      const c = document.createElement('canvas');
+      c.width = 1016;
+      c.height = 635;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 1016, 635);
+      g.addColorStop(0, p.glow);
+      g.addColorStop(1, '#151413');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 1016, 635);
+      ctx.fillStyle = 'rgba(237,236,231,0.12)';
+      ctx.beginPath();
+      ctx.moveTo(0, 480);
+      ctx.quadraticCurveTo(320, 220 + idx * 14, 620, 390);
+      ctx.quadraticCurveTo(860, 490, 1016, 310);
+      ctx.lineTo(1016, 635);
+      ctx.lineTo(0, 635);
+      ctx.fill();
+      ctx.fillStyle = '#EDECE7';
+      ctx.font = '600 84px "Schibsted Grotesk", sans-serif';
+      ctx.fillText(p.title, 64, 540);
+      return c;
+    }
+
+    function createFallbackNight(w, h) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#0f1320');
+      g.addColorStop(0.55, '#1d2230');
+      g.addColorStop(1, '#262428');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      const rg = ctx.createRadialGradient(w * 0.72, h * 0.34, 10, w * 0.72, h * 0.34, w * 0.45);
+      rg.addColorStop(0, 'rgba(255,190,115,0.65)');
+      rg.addColorStop(0.35, 'rgba(255,160,80,0.16)');
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#1b1d24';
+      ctx.fillRect(w * 0.58, h * 0.25, w * 0.28, h * 0.38);
+      ctx.fillStyle = 'rgba(235,232,226,0.18)';
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.62);
+      ctx.quadraticCurveTo(w * 0.5, h * 0.58, w, h * 0.68);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.fill();
+      return c;
+    }
+
+    function loadImage(url) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.decoding = 'async';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    }
+
+    function cutQuarter(img, qx, qy) {
+      const c = document.createElement('canvas');
+      c.width = 1016;
+      c.height = 635;
+      const ctx = c.getContext('2d');
+      const qw = img.naturalWidth / 2;
+      const qh = img.naturalHeight / 2;
+      const sx = qx * qw + 4 * (qw / 1024);
+      const sy = qy * qh + 22 * (qh / 680);
+      const sw = 1016 * (qw / 1024);
+      const sh = 635 * (qh / 680);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 1016, 635);
+      return c;
+    }
+
+    function makeCardTexture(canvasEl) {
+      const tex = new THREE.CanvasTexture(canvasEl);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    let loadProgress = 0;
+    let targetLoadProgress = 0;
+    let assetsReady = false;
+    let fontsReady = false;
+
+    async function loadAllAssets() {
+      const tasks = [
+        document.fonts.ready.then(() => {
+          fontsReady = true;
+          targetLoadProgress = Math.min(1, targetLoadProgress + 0.16);
+        }),
+        loadImage(URLS.sheetA).then(img => {
+          PROJECTS.forEach((p, idx) => {
+            if (p.sheet === 'A') {
+              const c = img ? cutQuarter(img, p.qx, p.qy) : createFallbackCanvas(p, idx);
+              projectCanvases[idx] = c;
+              try { projectDataURLs[idx] = c.toDataURL('image/jpeg', 0.9); } catch (_) { projectDataURLs[idx] = ''; }
+              projectTextures[idx] = makeCardTexture(c);
+            }
+          });
+          targetLoadProgress = Math.min(1, targetLoadProgress + 0.28);
+        }),
+        loadImage(URLS.sheetB).then(img => {
+          PROJECTS.forEach((p, idx) => {
+            if (p.sheet === 'B') {
+              const c = img ? cutQuarter(img, p.qx, p.qy) : createFallbackCanvas(p, idx);
+              projectCanvases[idx] = c;
+              try { projectDataURLs[idx] = c.toDataURL('image/jpeg', 0.9); } catch (_) { projectDataURLs[idx] = ''; }
+              projectTextures[idx] = makeCardTexture(c);
+            }
+          });
+          targetLoadProgress = Math.min(1, targetLoadProgress + 0.28);
+        }),
+        loadImage(URLS.nightWide).then(img => {
+          nightWideImg = img || createFallbackNight(1600, 900);
+          nightWideTex = new THREE.Texture(nightWideImg);
+          nightWideTex.colorSpace = THREE.SRGBColorSpace;
+          nightWideTex.minFilter = THREE.LinearFilter;
+          nightWideTex.magFilter = THREE.LinearFilter;
+          nightWideTex.needsUpdate = true;
+          targetLoadProgress = Math.min(1, targetLoadProgress + 0.14);
+        }),
+        loadImage(URLS.nightTall).then(img => {
+          nightTallImg = img || createFallbackNight(900, 1360);
+          nightTallTex = new THREE.Texture(nightTallImg);
+          nightTallTex.colorSpace = THREE.SRGBColorSpace;
+          nightTallTex.minFilter = THREE.LinearFilter;
+          nightTallTex.magFilter = THREE.LinearFilter;
+          nightTallTex.needsUpdate = true;
+          targetLoadProgress = Math.min(1, targetLoadProgress + 0.14);
+        }),
+      ];
+      await Promise.all(tasks);
+      targetLoadProgress = 1;
+      assetsReady = true;
+    }
+
+    /* =====================================================================
+       3. BOARD & BINDINGS (PROCEDURAL 3D GEOMETRY + TEXTURES)
+       ===================================================================== */
+    function boardHalfWidth(x) {
+      const ax = Math.abs(x);
+      if (ax >= 0.4) return 0;
+      if (ax <= 0.3) {
+        return 0.0635 + 0.0075 * Math.pow(ax / 0.3, 2);
+      }
+      const w3 = 0.071;
+      const t = (ax - 0.3) / 0.1;
+      return w3 * Math.pow(Math.max(0, 1 - Math.pow(t, 2.25)), 1 / 2.25);
+    }
+
+    function boardCamberY(x) {
+      const ax = Math.abs(x);
+      let y = 0.0014 * Math.max(0, 1 - Math.pow(ax / 0.27, 2));
+      if (ax > 0.27) {
+        y += 0.042 * Math.pow((ax - 0.27) / 0.13, 1.9);
+      }
+      return y;
+    }
+
+    function createBoardGrainCanvas(isBase) {
+      const cw = 2048, ch = 512;
+      const c = document.createElement('canvas');
+      c.width = cw; c.height = ch;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = isBase ? '#5F5548' : '#6c5c51';
+      ctx.fillRect(0, 0, cw, ch);
+
+      // ~2,600 faint horizontal wood grain streaks
+      let seed = isBase ? 9137 : 4219;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+      for (let i = 0; i < 2600; i++) {
+        const y = rand() * ch;
+        const x = rand() * cw;
+        const len = 60 + rand() * 380;
+        const thick = 0.5 + rand() * 1.4;
+        const light = rand() > 0.5;
+        ctx.fillStyle = light
+          ? `rgba(255,245,232,${(0.015 + rand() * 0.032).toFixed(4)})`
+          : `rgba(28,22,18,${(0.018 + rand() * 0.04).toFixed(4)})`;
+        ctx.fillRect(x, y, len, thick);
+      }
+
+      if (isBase) {
+        // Large "skarvo" word lengthwise readable from below
+        ctx.save();
+        ctx.translate(cw / 2, ch / 2);
+        // Flip horizontally so it reads properly looking at the underside of the board
+        ctx.scale(1, -1);
+        ctx.font = '600 280px "Schibsted Grotesk", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(237, 236, 231, 0.86)';
+        ctx.fillText('skarvo', 0, 12);
+        ctx.restore();
+      }
+      return c;
+    }
+
+    function buildSnowboardGroup() {
+      const boardRoot = new THREE.Group();
+      const NX = 96;
+      const NZ = 24;
+      const halfT = 0.0028; // total thickness 0.0056
+
+      function makeSurface(yOffset, flipNormal) {
+        const pos = [];
+        const uvs = [];
+        const idx = [];
+        for (let i = 0; i <= NX; i++) {
+          const u = i / NX;
+          // Higher density near tips for smooth superellipse
+          const s = u * 2 - 1;
+          const sx = Math.sign(s) * Math.pow(Math.abs(s), 0.86);
+          const x = sx * 0.4;
+          const hw = boardHalfWidth(x);
+          const cy = boardCamberY(x);
+          for (let j = 0; j <= NZ; j++) {
+            const v = j / NZ;
+            const z = (v * 2 - 1) * hw;
+            pos.push(x, cy + yOffset, z);
+            uvs.push((x + 0.4) / 0.8, 0.5 + z / 0.16);
+          }
+        }
+        const stride = NZ + 1;
+        for (let i = 0; i < NX; i++) {
+          for (let j = 0; j < NZ; j++) {
+            const a = i * stride + j;
+            const b = a + 1;
+            const c = (i + 1) * stride + j;
+            const d = c + 1;
+            if (flipNormal) {
+              idx.push(a, b, d, a, d, c);
+            } else {
+              idx.push(a, d, b, a, c, d);
+            }
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      function makeSideBand(yBot, yTop) {
+        const ring = [];
+        for (let i = 0; i <= NX; i++) {
+          const s = (i / NX) * 2 - 1;
+          const x = Math.sign(s) * Math.pow(Math.abs(s), 0.86) * 0.4;
+          ring.push([x, boardHalfWidth(x)]);
+        }
+        for (let i = NX - 1; i >= 0; i--) {
+          const s = (i / NX) * 2 - 1;
+          const x = Math.sign(s) * Math.pow(Math.abs(s), 0.86) * 0.4;
+          ring.push([x, -boardHalfWidth(x)]);
+        }
+        const pos = [];
+        const idx = [];
+        for (let k = 0; k < ring.length; k++) {
+          const [x, z] = ring[k];
+          const cy = boardCamberY(x);
+          pos.push(x, cy + yBot, z);
+          pos.push(x, cy + yTop, z);
+        }
+        for (let k = 0; k < ring.length - 1; k++) {
+          const a = k * 2, b = a + 1, c = a + 2, d = a + 3;
+          idx.push(a, c, d, a, d, b);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const topTex = new THREE.CanvasTexture(createBoardGrainCanvas(false));
+      topTex.colorSpace = THREE.SRGBColorSpace;
+      topTex.anisotropy = 4;
+
+      const baseTex = new THREE.CanvasTexture(createBoardGrainCanvas(true));
+      baseTex.colorSpace = THREE.SRGBColorSpace;
+      baseTex.anisotropy = 4;
+
+      const topMat = new THREE.MeshPhysicalMaterial({
+        map: topTex,
+        roughness: 0.5,
+        metalness: 0.02,
+        clearcoat: 0.25,
+        clearcoatRoughness: 0.35,
+      });
+
+      const baseMat = new THREE.MeshPhysicalMaterial({
+        map: baseTex,
+        roughness: 0.36,
+        metalness: 0.02,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.28,
+      });
+
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0xB5743C,
+        roughness: 0.52,
+        metalness: 0.05,
+        side: THREE.DoubleSide,
+      });
+
+      const steelMat = new THREE.MeshStandardMaterial({
+        color: 0x8d8a84,
+        roughness: 0.28,
+        metalness: 0.92,
+        side: THREE.DoubleSide,
+      });
+
+      const topMesh = new THREE.Mesh(makeSurface(halfT, false), topMat);
+      topMesh.castShadow = true;
+      topMesh.receiveShadow = true;
+      boardRoot.add(topMesh);
+
+      const baseMesh = new THREE.Mesh(makeSurface(-halfT, true), baseMat);
+      baseMesh.castShadow = true;
+      baseMesh.receiveShadow = true;
+      boardRoot.add(baseMesh);
+
+      // Orange wood core sidewall
+      const coreMesh = new THREE.Mesh(makeSideBand(-halfT * 0.45, halfT), coreMat);
+      coreMesh.castShadow = true;
+      boardRoot.add(coreMesh);
+
+      // Thin steel edge at bottom
+      const steelMesh = new THREE.Mesh(makeSideBand(-halfT - 0.0005, -halfT * 0.45), steelMat);
+      boardRoot.add(steelMesh);
+
+      // Store refs for repainting base once font finishes loading
+      boardRoot.userData.topTex = topTex;
+      boardRoot.userData.baseTex = baseTex;
+
+      // Bindings
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x2b2927, roughness: 0.44, metalness: 0.08 });
+      const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1b1a19, roughness: 0.75, metalness: 0.02 });
+      const amberMat = new THREE.MeshStandardMaterial({ color: 0xE79A12, roughness: 0.52, metalness: 0.05 });
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0xa19d96, roughness: 0.34, metalness: 0.88 });
+
+      function roundedRectShape(w, h, r) {
+        const s = new THREE.Shape();
+        const hw = w / 2, hh = h / 2;
+        s.moveTo(-hw + r, -hh);
+        s.lineTo(hw - r, -hh);
+        s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+        s.lineTo(hw, hh - r);
+        s.quadraticCurveTo(hw, hh, hw - r, hh);
+        s.lineTo(-hw + r, hh);
+        s.quadraticCurveTo(-hw, hh, -hw, hh - r);
+        s.lineTo(-hw, -hh + r);
+        s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+        return s;
+      }
+
+      function buildBinding() {
+        const g = new THREE.Group();
+
+        // Rounded base plate (0.057 wide x 0.13 deep)
+        const baseGeo = new THREE.ExtrudeGeometry(roundedRectShape(0.057, 0.13, 0.012), {
+          depth: 0.008,
+          bevelEnabled: true,
+          bevelThickness: 0.002,
+          bevelSize: 0.002,
+          bevelSegments: 2,
+        });
+        baseGeo.rotateX(-Math.PI / 2);
+        const base = new THREE.Mesh(baseGeo, blackMat);
+        base.position.y = 0.001;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        g.add(base);
+
+        // Ribbed rubber foot pad
+        const padGeo = new THREE.ExtrudeGeometry(roundedRectShape(0.048, 0.118, 0.009), {
+          depth: 0.005,
+          bevelEnabled: true,
+          bevelThickness: 0.001,
+          bevelSize: 0.001,
+          bevelSegments: 1,
+        });
+        padGeo.rotateX(-Math.PI / 2);
+        const pad = new THREE.Mesh(padGeo, rubberMat);
+        pad.position.y = 0.009;
+        g.add(pad);
+
+        for (let r = -5; r <= 5; r++) {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.0016, 0.003), rubberMat);
+          rib.position.set(0, 0.0155, r * 0.0095);
+          g.add(rib);
+        }
+
+        // Round center disc + 4 screws
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.004, 24), blackMat);
+        disc.position.y = 0.0155;
+        g.add(disc);
+        const screwGeo = new THREE.CylinderGeometry(0.0028, 0.0028, 0.0022, 10);
+        for (const sx of [-0.008, 0.008]) {
+          for (const sz of [-0.008, 0.008]) {
+            const sc = new THREE.Mesh(screwGeo, metalMat);
+            sc.position.set(sx, 0.018, sz);
+            g.add(sc);
+          }
+        }
+
+        // Side rails joining into heel cup
+        const railGeo = new THREE.BoxGeometry(0.007, 0.024, 0.095);
+        for (const side of [-1, 1]) {
+          const rail = new THREE.Mesh(railGeo, blackMat);
+          rail.position.set(side * 0.0275, 0.021, -0.006);
+          rail.castShadow = true;
+          g.add(rail);
+          const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.005, 16), metalMat);
+          pivot.rotation.z = Math.PI / 2;
+          pivot.position.set(side * 0.032, 0.028, -0.032);
+          g.add(pivot);
+        }
+
+        // Heel cup arc at back (-z)
+        const cupCurve = new THREE.EllipseCurve(0, 0, 0.027, 0.018, Math.PI, Math.PI * 2, false, 0);
+        const cupPts = cupCurve.getPoints(16);
+        const cupShape = new THREE.Shape();
+        cupShape.moveTo(cupPts[0].x, cupPts[0].y);
+        cupPts.forEach(p => cupShape.lineTo(p.x, p.y));
+        const cupGeo = new THREE.ExtrudeGeometry(cupShape, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 });
+        cupGeo.rotateX(Math.PI / 2);
+        const cup = new THREE.Mesh(cupGeo, blackMat);
+        cup.position.set(0, 0.036, -0.044);
+        cup.castShadow = true;
+        g.add(cup);
+
+        // Tall curved high back leaning forward with two rounded openings
+        const hb = new THREE.Shape();
+        hb.moveTo(-0.027, 0);
+        hb.lineTo(0.027, 0);
+        hb.quadraticCurveTo(0.031, 0.052, 0.022, 0.105);
+        hb.quadraticCurveTo(0, 0.122, -0.022, 0.105);
+        hb.quadraticCurveTo(-0.031, 0.052, -0.027, 0);
+
+        const hole1 = new THREE.Path();
+        hole1.absellipse(0, 0.046, 0.014, 0.012, 0, Math.PI * 2, true, 0);
+        hb.holes.push(hole1);
+
+        const hole2 = new THREE.Path();
+        hole2.absellipse(0, 0.082, 0.012, 0.011, 0, Math.PI * 2, true, 0);
+        hb.holes.push(hole2);
+
+        const hbGeo = new THREE.ExtrudeGeometry(hb, {
+          depth: 0.0055,
+          bevelEnabled: true,
+          bevelThickness: 0.0018,
+          bevelSize: 0.0015,
+          bevelSegments: 2,
+          curveSegments: 16,
+        });
+        // Gently curve the highback horizontally
+        const hbPos = hbGeo.attributes.position;
+        for (let i = 0; i < hbPos.count; i++) {
+          const px = hbPos.getX(i);
+          const py = hbPos.getY(i);
+          const pz = hbPos.getZ(i);
+          const bend = (px * px) * 14.0;
+          hbPos.setZ(i, pz + bend);
+          hbPos.setY(i, py);
+        }
+        hbGeo.computeVertexNormals();
+        const highback = new THREE.Mesh(hbGeo, blackMat);
+        highback.position.set(0, 0.018, -0.056);
+        highback.rotation.x = 0.17; // lean forward
+        highback.castShadow = true;
+        g.add(highback);
+
+        // Wide amber ankle strap with 17 ribs arched over instep
+        const strapPts = [];
+        for (let i = 0; i <= 16; i++) {
+          const t = (i / 16) * Math.PI;
+          strapPts.push(new THREE.Vector3(Math.cos(t) * 0.029, 0.026 + Math.sin(t) * 0.036, 0.004 - Math.sin(t) * 0.004));
+        }
+        const strapCurve = new THREE.CatmullRomCurve3(strapPts);
+        const strapGeo = new THREE.TubeGeometry(strapCurve, 24, 0.0075, 10, false);
+        strapGeo.scale(1, 0.65, 2.3);
+        const strap = new THREE.Mesh(strapGeo, amberMat);
+        strap.position.y = 0.011;
+        strap.castShadow = true;
+        g.add(strap);
+
+        // 17 ribs along the ankle strap
+        for (let i = 0; i < 17; i++) {
+          const t = 0.08 + (i / 16) * 0.84;
+          const pt = strapCurve.getPoint(t);
+          const tan = strapCurve.getTangent(t);
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.009, 0.028), amberMat);
+          rib.position.set(pt.x, pt.y * 0.65 + 0.014, pt.z * 2.3 - 0.002);
+          rib.rotation.z = Math.atan2(tan.y, tan.x);
+          g.add(rib);
+        }
+
+        // Slim black toe strap
+        const toePts = [];
+        for (let i = 0; i <= 12; i++) {
+          const t = (i / 12) * Math.PI;
+          toePts.push(new THREE.Vector3(Math.cos(t) * 0.027, 0.016 + Math.sin(t) * 0.019, 0.044));
+        }
+        const toeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(toePts), 16, 0.0038, 8, false);
+        toeGeo.scale(1, 0.6, 1.8);
+        const toeStrap = new THREE.Mesh(toeGeo, blackMat);
+        toeStrap.position.z = -0.036;
+        toeStrap.castShadow = true;
+        g.add(toeStrap);
+
+        // Metal buckle on outer side
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.009, 0.018), metalMat);
+        buckle.position.set(0.031, 0.032, 0.004);
+        g.add(buckle);
+
+        return g;
+      }
+
+      const bLeft = buildBinding();
+      bLeft.position.set(-0.138, boardCamberY(-0.138) + halfT, 0);
+      bLeft.rotation.y = 0.16;
+      boardRoot.add(bLeft);
+
+      const bRight = buildBinding();
+      bRight.position.set(0.138, boardCamberY(0.138) + halfT, 0);
+      bRight.rotation.y = -0.16;
+      boardRoot.add(bRight);
+
+      // Invisible hit box for pointer raycasting
+      const hitBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.86, 0.22, 0.22),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitBox.position.y = 0.06;
+      hitBox.name = 'boardHitBox';
+      boardRoot.add(hitBox);
+
+      return boardRoot;
+    }
+
+    function refreshBoardBaseTexture() {
+      const boardRoot = boardPivot.children[0];
+      if (!boardRoot) return;
+      const newTop = createBoardGrainCanvas(false);
+      const newBase = createBoardGrainCanvas(true);
+      boardRoot.userData.topTex.image = newTop;
+      boardRoot.userData.topTex.needsUpdate = true;
+      boardRoot.userData.baseTex.image = newBase;
+      boardRoot.userData.baseTex.needsUpdate = true;
+    }
+
+    /* =====================================================================
+       4. SCENES (MULTI-PASS RENDERING)
+       ===================================================================== */
+    // Pass 1: Snow World
+    const snowScene = new THREE.Scene();
+    snowScene.background = new THREE.Color(STAGE_HEX);
+    const snowCamera = new THREE.PerspectiveCamera(20, W / H, 0.05, 80);
+
+    // Pass 2: Light Diagonal Section
+    const lightScene = new THREE.Scene();
+    const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10);
+
+    // Pass 3: Night Picture
+    const nightScene = new THREE.Scene();
+
+    // Pass 4: Contact Shadow (rendered after night/light, before board)
+    const shadowScene = new THREE.Scene();
+    const shadowCam = new THREE.PerspectiveCamera(20, W / H, 0.05, 80);
+
+    // Pass 5: Board (always in front of everything except page text)
+    const boardScene = new THREE.Scene();
+    boardScene.environment = envTex;
+    boardScene.environmentIntensity = 0.22;
+    const boardCamera = new THREE.PerspectiveCamera(20, W / H, 0.05, 80);
+
+    // Lights on boardScene (3 setups blended)
+    const keyLight = new THREE.DirectionalLight(0xfff1e2, 1.55);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 0.1;
+    keyLight.shadow.camera.far = 6;
+    const sc = 0.7;
+    keyLight.shadow.camera.left = -sc;
+    keyLight.shadow.camera.right = sc;
+    keyLight.shadow.camera.top = sc;
+    keyLight.shadow.camera.bottom = -sc;
+    keyLight.shadow.bias = -0.0005;
+    boardScene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffe9d2, 2.4);
+    boardScene.add(rimLight);
+
+    const fillLight = new THREE.DirectionalLight(0xe4e2ea, 0.30);
+    boardScene.add(fillLight);
+
+    const boardPivot = new THREE.Group();
+    const boardModel = buildSnowboardGroup();
+    boardPivot.add(boardModel);
+    boardScene.add(boardPivot);
+
+    const LIGHT_RIGS = {
+      snow: {
+        keyPos: new THREE.Vector3(-0.5, 0.95, -0.42).normalize().multiplyScalar(2.2),
+        keyCol: new THREE.Color(0xfff1e2), keyInt: 1.55,
+        rimPos: new THREE.Vector3(0.8, 0.35, -0.9).normalize().multiplyScalar(2.2),
+        rimCol: new THREE.Color(0xffe9d2), rimInt: 2.4,
+        fillPos: new THREE.Vector3(-0.2, 0.35, 1.0).normalize().multiplyScalar(2.2),
+        fillCol: new THREE.Color(0xe4e2ea), fillInt: 0.30,
+        env: 0.22,
+      },
+      light: {
+        keyPos: new THREE.Vector3(-0.5, 0.75, 1.0).normalize().multiplyScalar(2.2),
+        keyCol: new THREE.Color(0xffffff), keyInt: 1.75,
+        rimPos: new THREE.Vector3(0.9, 0.2, 0.3).normalize().multiplyScalar(2.2),
+        rimCol: new THREE.Color(0xfff4e4), rimInt: 0.7,
+        fillPos: new THREE.Vector3(0.0, -0.6, 0.8).normalize().multiplyScalar(2.2),
+        fillCol: new THREE.Color(0xffffff), fillInt: 0.5,
+        env: 0.42,
+      },
+      night: {
+        keyPos: new THREE.Vector3(0.5, 0.5, -0.7).normalize().multiplyScalar(2.2),
+        keyCol: new THREE.Color(0xffc287), keyInt: 1.35,
+        rimPos: new THREE.Vector3(-0.8, 0.4, -0.5).normalize().multiplyScalar(2.2),
+        rimCol: new THREE.Color(0x7f8fb4), rimInt: 0.35,
+        fillPos: new THREE.Vector3(0.1, 0.5, 1.0).normalize().multiplyScalar(2.2),
+        fillCol: new THREE.Color(0xd8a878), fillInt: 0.22,
+        env: 0.13,
+      },
+    };
+
+    function applyLightRig(wLight, wNight) {
+      const a = LIGHT_RIGS.snow;
+      const b = LIGHT_RIGS.light;
+      const c = LIGHT_RIGS.night;
+      const kp = a.keyPos.clone().lerp(b.keyPos, wLight).lerp(c.keyPos, wNight);
+      const rp = a.rimPos.clone().lerp(b.rimPos, wLight).lerp(c.rimPos, wNight);
+      const fp = a.fillPos.clone().lerp(b.fillPos, wLight).lerp(c.fillPos, wNight);
+      // Transform directions from camera space when in light section
+      if (wLight > 0.01 && wNight < 0.99) {
+        const q = boardCamera.quaternion;
+        const kCam = b.keyPos.clone().applyQuaternion(q);
+        const rCam = b.rimPos.clone().applyQuaternion(q);
+        const fCam = b.fillPos.clone().applyQuaternion(q);
+        kp.lerp(kCam, wLight * (1 - wNight));
+        rp.lerp(rCam, wLight * (1 - wNight));
+        fp.lerp(fCam, wLight * (1 - wNight));
+      }
+      keyLight.position.copy(boardPivot.position).add(kp);
+      keyLight.target.position.copy(boardPivot.position);
+      keyLight.target.updateMatrixWorld();
+      keyLight.color.copy(a.keyCol).lerp(b.keyCol, wLight).lerp(c.keyCol, wNight);
+      keyLight.intensity = lerp(lerp(a.keyInt, b.keyInt, wLight), c.keyInt, wNight);
+
+      rimLight.position.copy(boardPivot.position).add(rp);
+      rimLight.color.copy(a.rimCol).lerp(b.rimCol, wLight).lerp(c.rimCol, wNight);
+      rimLight.intensity = lerp(lerp(a.rimInt, b.rimInt, wLight), c.rimInt, wNight);
+
+      fillLight.position.copy(boardPivot.position).add(fp);
+      fillLight.color.copy(a.fillCol).lerp(b.fillCol, wLight).lerp(c.fillCol, wNight);
+      fillLight.intensity = lerp(lerp(a.fillInt, b.fillInt, wLight), c.fillInt, wNight);
+
+      boardScene.environmentIntensity = lerp(lerp(a.env, b.env, wLight), c.env, wNight);
+    }
+
+    /* =====================================================================
+       5. SNOW PLANE, CARVED TRACK, SPRAY & GLOW
+       ===================================================================== */
+    const snowGeo = new THREE.PlaneGeometry(1, 1, 180, 140);
+    snowGeo.rotateX(-Math.PI / 2);
+    // Stretch plane non-linearly: dense near board, vast far away
+    const sp = snowGeo.attributes.position;
+    for (let i = 0; i < sp.count; i++) {
+      const ux = sp.getX(i) * 2; // -1..1
+      const uz = sp.getZ(i) * 2;
+      const x = Math.sign(ux) * (Math.abs(ux) * 2.4 + Math.pow(Math.abs(ux), 2.8) * 14.0);
+      const z = Math.sign(uz) * (Math.abs(uz) * 2.0 + Math.pow(Math.abs(uz), 2.6) * 12.0);
+      sp.setXYZ(i, x, 0, z);
+    }
+    snowGeo.computeVertexNormals();
+
+    const snowUniforms = {
+      uTravel: { value: 0 },
+      uIntroBlend: { value: 1 },
+      uBoardX: { value: 0 },
+      uBoardZ: { value: 0 },
+      uGlowColor: { value: new THREE.Color(PROJECTS[0].glow) },
+      uGlowIntensity: { value: 0.0 },
+      uTime: { value: 0 },
+    };
+
+    const snowMat = new THREE.ShaderMaterial({
+      uniforms: snowUniforms,
+      vertexShader: /* glsl */ `
+        uniform float uTravel;
+        uniform float uIntroBlend;
+        varying vec2 vWorldXZ;
+        varying vec2 vLocalXZ;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float snowHeight(vec2 wp, vec2 lp, float introB) {
+          float h = 0.0;
+          h += (vnoise(wp * 0.85) - 0.5) * 0.034;
+          h += (vnoise(wp * 2.7 + 11.4) - 0.5) * 0.0084;
+          h += (vnoise(wp * 7.8 - 5.1) - 0.5) * 0.0032;
+
+          // Straight track behind board
+          float behind = smoothstep(0.32, -0.15, lp.x);
+          float straightDist = abs(lp.y);
+          float gStraight = exp(-pow(straightDist / 0.068, 2.6)) * behind * (1.0 - introB * 0.8);
+          float bStraight = exp(-pow((straightDist - 0.088) / 0.034, 2.0)) * behind * (1.0 - introB * 0.8);
+          h -= gStraight * 0.018;
+          h += bStraight * (lp.y > 0.0 ? 0.022 : 0.015);
+
+          // Intro curved turn (radius 0.92) sweeping from top-right to board tail
+          vec2 center = vec2(0.0, -0.92);
+          float r = length(lp - center);
+          float ang = atan(lp.y - center.y, lp.x - center.x);
+          float onArc = smoothstep(1.57, 1.48, ang) * smoothstep(0.15, 0.35, ang);
+          float arcDist = abs(r - 0.92);
+          float gArc = exp(-pow(arcDist / 0.068, 2.4)) * onArc * introB;
+          float bArc = exp(-pow((arcDist - 0.088) / 0.034, 2.0)) * onArc * introB;
+          h -= gArc * 0.018;
+          h += bArc * (r > 0.92 ? 0.024 : 0.014);
+          return h;
+        }
+
+        void main() {
+          vec3 p = position;
+          vec2 wp = vec2(p.x - uTravel, p.z);
+          float h = snowHeight(wp, vec2(p.x, p.z), uIntroBlend);
+          p.y = h;
+          vWorldXZ = wp;
+          vLocalXZ = vec2(p.x, p.z);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTravel;
+        uniform float uIntroBlend;
+        uniform vec3 uGlowColor;
+        uniform float uGlowIntensity;
+        uniform float uTime;
+        varying vec2 vWorldXZ;
+        varying vec2 vLocalXZ;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float snowHeight(vec2 wp, vec2 lp, float introB) {
+          float h = 0.0;
+          h += (vnoise(wp * 0.85) - 0.5) * 0.034;
+          h += (vnoise(wp * 2.7 + 11.4) - 0.5) * 0.0084;
+          h += (vnoise(wp * 7.8 - 5.1) - 0.5) * 0.0032;
+
+          float behind = smoothstep(0.32, -0.15, lp.x);
+          float straightDist = abs(lp.y);
+          float gStraight = exp(-pow(straightDist / 0.068, 2.6)) * behind * (1.0 - introB * 0.8);
+          float bStraight = exp(-pow((straightDist - 0.088) / 0.034, 2.0)) * behind * (1.0 - introB * 0.8);
+          h -= gStraight * 0.018;
+          h += bStraight * (lp.y > 0.0 ? 0.022 : 0.015);
+          // fine lengthwise lines in groove
+          float lines = sin(lp.y * 260.0) * 0.0012 * gStraight;
+          h += lines;
+
+          vec2 center = vec2(0.0, -0.92);
+          float r = length(lp - center);
+          float ang = atan(lp.y - center.y, lp.x - center.x);
+          float onArc = smoothstep(1.57, 1.48, ang) * smoothstep(0.15, 0.35, ang);
+          float arcDist = abs(r - 0.92);
+          float gArc = exp(-pow(arcDist / 0.068, 2.4)) * onArc * introB;
+          float bArc = exp(-pow((arcDist - 0.088) / 0.034, 2.0)) * onArc * introB;
+          h -= gArc * 0.018;
+          h += bArc * (r > 0.92 ? 0.024 : 0.014);
+          h += sin(r * 260.0) * 0.0012 * gArc;
+          return h;
+        }
+
+        void main() {
+          float eps = 0.015;
+          float hC = snowHeight(vWorldXZ, vLocalXZ, uIntroBlend);
+          float hX = snowHeight(vWorldXZ + vec2(eps, 0.0), vLocalXZ + vec2(eps, 0.0), uIntroBlend);
+          float hZ = snowHeight(vWorldXZ + vec2(0.0, eps), vLocalXZ + vec2(0.0, eps), uIntroBlend);
+          vec3 n = normalize(vec3(hC - hX, eps, hC - hZ));
+
+          // Low light from behind-left for relief
+          vec3 lightDir = normalize(vec3(-0.65, 0.34, -0.78));
+          float diff = max(dot(n, lightDir), 0.0);
+
+          // Pool of light around board fading to #1B1A18
+          float dist = length(vLocalXZ * vec2(0.55, 0.72));
+          float pool = exp(-dist * dist * 0.38);
+
+          vec3 stage = vec3(0.1059, 0.1020, 0.0941); // #1B1A18
+          vec3 snowBase = vec3(0.15, 0.145, 0.138);
+          vec3 snowLit = vec3(0.42, 0.40, 0.375);
+
+          vec3 col = mix(snowBase, snowLit, diff * 0.92);
+
+          // Subtle project glow behind board
+          vec2 gp = vLocalXZ - vec2(0.0, -1.5);
+          float glow = exp(-dot(gp, gp) * 0.36) * uGlowIntensity;
+          col += uGlowColor * glow * 0.55;
+
+          // Tiny snow glints
+          float glintCell = hash21(floor(vWorldXZ * 58.0));
+          float glint = smoothstep(0.992, 1.0, glintCell) * (0.4 + 0.6 * diff) * pool;
+          col += vec3(0.85, 0.82, 0.76) * glint * 0.45;
+
+          // Fade to #1B1A18 with distance
+          col = mix(stage, col, pool);
+
+          // Dither to prevent dark gradient banding
+          float dither = (hash21(gl_FragCoord.xy + fract(uTime)) - 0.5) * 0.008;
+          col += dither;
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+
+    const snowMesh = new THREE.Mesh(snowGeo, snowMat);
+    snowScene.add(snowMesh);
+
+    /* Spray particles: 5,200 points along board edges */
+    const SPRAY_COUNT = 5200;
+    const sprayPos = new Float32Array(SPRAY_COUNT * 3);
+    const spraySeed = new Float32Array(SPRAY_COUNT * 3);
+    let prng = 1337;
+    const sRand = () => { prng = (prng * 16807) % 2147483647; return (prng - 1) / 2147483646; };
+    for (let i = 0; i < SPRAY_COUNT; i++) {
+      spraySeed[i * 3] = sRand();         // arc phase
+      spraySeed[i * 3 + 1] = sRand();     // side/spread
+      spraySeed[i * 3 + 2] = sRand();     // height/size
+      sprayPos[i * 3] = 0;
+      sprayPos[i * 3 + 1] = 0;
+      sprayPos[i * 3 + 2] = 0;
+    }
+    const sprayGeo = new THREE.BufferGeometry();
+    sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+    sprayGeo.setAttribute('aSeed', new THREE.BufferAttribute(spraySeed, 3));
+
+    const sprayUniforms = {
+      uTravel: { value: 0 },
+      uSpeed: { value: 0 },
+      uIntroSpray: { value: 0.6 },
+      uScale: { value: 1 },
+    };
+    const sprayMat = new THREE.ShaderMaterial({
+      uniforms: sprayUniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        attribute vec3 aSeed;
+        uniform float uTravel;
+        uniform float uSpeed;
+        uniform float uIntroSpray;
+        uniform float uScale;
+        varying float vAlpha;
+
+        void main() {
+          float energy = clamp(abs(uSpeed) * 0.45 + uIntroSpray, 0.0, 1.35);
+          float life = fract(aSeed.x + uTravel * 0.85);
+          float x = mix(-0.34, 0.34, aSeed.y) - life * (0.45 + aSeed.z * 0.55);
+          float side = (aSeed.y > 0.5 ? 1.0 : -1.0);
+          float arc = sin(life * 3.14159);
+          float y = arc * (0.04 + aSeed.z * 0.19) * energy;
+          float z = side * 0.065 + life * side * (0.09 + aSeed.z * 0.16) * (0.4 + 0.6 * energy);
+          vAlpha = (1.0 - life) * smoothstep(0.0, 0.08, life) * clamp(energy * 0.72, 0.0, 0.85);
+          vec4 mv = modelViewMatrix * vec4(x, y, z, 1.0);
+          gl_PointSize = (1.5 + aSeed.z * 2.2) * uScale * (3.2 / max(0.5, -mv.z));
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          float a = (1.0 - d * 2.0) * vAlpha;
+          gl_FragColor = vec4(0.92, 0.90, 0.87, a);
+        }
+      `,
+    });
+    const sprayPoints = new THREE.Points(sprayGeo, sprayMat);
+    snowScene.add(sprayPoints);
+
+    /* Landing puff: 900 points lasting 0.55s */
+    const PUFF_COUNT = 900;
+    const puffSeed = new Float32Array(PUFF_COUNT * 3);
+    const puffPos = new Float32Array(PUFF_COUNT * 3);
+    for (let i = 0; i < PUFF_COUNT; i++) {
+      puffSeed[i * 3] = sRand() * Math.PI * 2;
+      puffSeed[i * 3 + 1] = 0.2 + sRand() * 0.8;
+      puffSeed[i * 3 + 2] = sRand();
+    }
+    const puffGeo = new THREE.BufferGeometry();
+    puffGeo.setAttribute('position', new THREE.BufferAttribute(puffPos, 3));
+    puffGeo.setAttribute('aSeed', new THREE.BufferAttribute(puffSeed, 3));
+    const puffUniforms = { uAge: { value: 99 }, uScale: { value: 1 } };
+    const puffMat = new THREE.ShaderMaterial({
+      uniforms: puffUniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        attribute vec3 aSeed;
+        uniform float uAge;
+        uniform float uScale;
+        varying float vAlpha;
+        void main() {
+          float t = clamp(uAge / 0.55, 0.0, 1.0);
+          float ang = aSeed.x;
+          float rad = aSeed.y * t * 0.52;
+          float y = sin(t * 3.14159) * (0.04 + aSeed.z * 0.14) * aSeed.y;
+          vec3 p = vec3(cos(ang) * rad * 1.4, y, sin(ang) * rad * 0.65);
+          vAlpha = (1.0 - t) * (uAge < 0.55 ? 0.72 : 0.0);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = (1.8 + aSeed.z * 2.5) * uScale * (3.2 / max(0.5, -mv.z));
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          gl_FragColor = vec4(0.94, 0.92, 0.89, (1.0 - d * 2.0) * vAlpha);
+        }
+      `,
+    });
+    const puffPoints = new THREE.Points(puffGeo, puffMat);
+    snowScene.add(puffPoints);
+
+    /* =====================================================================
+       6. RUNS: 6 PROJECT CARDS, MIRRORS, 3D TITLES & DOM LABELS
+       ===================================================================== */
+    const cardW = 1.3;
+    const cardH = 0.8125;
+    const cardGroup = new THREE.Group();
+    snowScene.add(cardGroup);
+
+    const cardItems = [];
+    const labelGroups = [];
+
+    function makeTitleTexture(text) {
+      const c = document.createElement('canvas');
+      c.width = 1280;
+      c.height = 420;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.font = '600 285px "Schibsted Grotesk", sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#EDECE7';
+      ctx.fillText(text, c.width / 2, c.height / 2 + 12);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const cardBaseGeo = new THREE.PlaneGeometry(cardW, cardH, 24, 16);
+    const titlePlaneGeo = new THREE.PlaneGeometry(1.45, 0.45);
+    const mirrorGeo = new THREE.PlaneGeometry(cardW, cardH * 0.55);
+
+    PROJECTS.forEach((p, idx) => {
+      const pivot = new THREE.Group();
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: {
+          uMap: { value: null },
+          uOpacity: { value: 0 },
+          uFocus: { value: idx === 0 ? 1 : 0 },
+          uBend: { value: 0 },
+          uHover: { value: 0 },
+          uHoverUV: { value: new THREE.Vector2(0.5, 0.5) },
+          uTime: { value: 0 },
+        },
+        vertexShader: /* glsl */ `
+          uniform float uBend;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vec3 pos = position;
+            float bow = (1.0 - pow(pos.x / 0.65, 2.0)) * uBend * 0.14;
+            pos.z -= bow;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uMap;
+          uniform float uOpacity;
+          uniform float uFocus;
+          uniform float uHover;
+          uniform vec2 uHoverUV;
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 uv = vUv;
+            // Hover slight magnification + soft ripple
+            if (uHover > 0.001) {
+              vec2 d = uv - uHoverUV;
+              float dist = length(d);
+              float mag = 1.0 - 0.045 * uHover * smoothstep(0.55, 0.0, dist);
+              float ripple = sin(dist * 32.0 - uTime * 7.0) * 0.004 * uHover * smoothstep(0.45, 0.0, dist);
+              uv = uHoverUV + d * mag + normalize(d + 0.0001) * ripple;
+            }
+            vec4 tex = texture2D(uMap, clamp(uv, 0.002, 0.998));
+            float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+            vec3 grey = vec3(luma) * 0.22;
+            vec3 col = mix(grey, tex.rgb, mix(0.2, 1.0, uFocus));
+            gl_FragColor = vec4(col, uOpacity);
+          }
+        `,
+      });
+
+      const mesh = new THREE.Mesh(cardBaseGeo, mat);
+      mesh.position.y = cardH / 2 + 0.02;
+      mesh.userData.projectIndex = idx;
+      pivot.add(mesh);
+
+      // Faint mirror image on snow below picture
+      const mirrorMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uMap: { value: null },
+          uOpacity: { value: 0 },
+          uFocus: { value: 0 },
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uMap;
+          uniform float uOpacity;
+          uniform float uFocus;
+          varying vec2 vUv;
+          void main() {
+            vec2 uv = vec2(vUv.x, 1.0 - vUv.y * 0.55);
+            vec4 tex = texture2D(uMap, uv);
+            float fade = pow(vUv.y, 2.2) * 0.16 * mix(0.25, 1.0, uFocus);
+            gl_FragColor = vec4(tex.rgb, uOpacity * fade);
+          }
+        `,
+      });
+      const mirror = new THREE.Mesh(mirrorGeo, mirrorMat);
+      mirror.position.set(0, -cardH * 0.275 + 0.015, 0);
+      pivot.add(mirror);
+
+      // 3D title behind picture's inner edge
+      const titleTex = makeTitleTexture(p.title);
+      const titleMat = new THREE.MeshBasicMaterial({
+        map: titleTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const titleMesh = new THREE.Mesh(titlePlaneGeo, titleMat);
+      titleMesh.position.set(-p.side * 0.52, cardH * 0.45, -0.36);
+      pivot.add(titleMesh);
+
+      cardGroup.add(pivot);
+      cardItems.push({ pivot, mesh, mat, mirror, mirrorMat, titleMesh, titleMat, titleTex });
+
+      // DOM labels tracking picture & title
+      const grp = document.createElement('div');
+      grp.className = 'proj-label-group';
+      const lblL = document.createElement('div');
+      lblL.className = 'proj-lbl';
+      lblL.innerHTML = `<span class="num">(${p.num})</span> ${p.left}`;
+      const lblR = document.createElement('div');
+      lblR.className = 'proj-lbl';
+      lblR.textContent = p.second;
+      grp.appendChild(lblL);
+      grp.appendChild(lblR);
+      labelsLayer.appendChild(grp);
+      labelGroups.push({ grp, lblL, lblR });
+    });
+
+    function assignCardTextures() {
+      cardItems.forEach((item, idx) => {
+        if (projectTextures[idx]) {
+          item.mat.uniforms.uMap.value = projectTextures[idx];
+          item.mirrorMat.uniforms.uMap.value = projectTextures[idx];
+        }
+        const newTitle = makeTitleTexture(PROJECTS[idx].title);
+        item.titleTex.dispose();
+        item.titleTex = newTitle;
+        item.titleMat.map = newTitle;
+        item.titleMat.needsUpdate = true;
+      });
+    }
+
+    /* =====================================================================
+       7. PASS 2: LIGHT DIAGONAL SECTION & PASS 3: NIGHT PICTURE
+       ===================================================================== */
+    const diagUniforms = {
+      uRes: { value: new THREE.Vector2(W, H) },
+      uLT: { value: H + 100 },
+      uDrop: { value: 0.27 * W },
+      uWobble: { value: 0 },
+      uDimSnow: { value: 0 },
+      uPaperDim: { value: 1.0 },
+    };
+
+    const diagMat = new THREE.ShaderMaterial({
+      uniforms: diagUniforms,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec2 uRes;
+        uniform float uLT;
+        uniform float uDrop;
+        uniform float uWobble;
+        uniform float uDimSnow;
+        uniform float uPaperDim;
+        varying vec2 vUv;
+        void main() {
+          float px = vUv.x * uRes.x;
+          float py = (1.0 - vUv.y) * uRes.y; // top-down px
+          float edgeY = uLT + (px / uRes.x) * uDrop + uWobble * sin(vUv.x * 3.14159);
+          float aa = smoothstep(edgeY - 1.0, edgeY + 1.0, py);
+          vec3 paper = vec3(0.9294, 0.9255, 0.9059) * uPaperDim; // #EDECE7
+          // Dim snow behind the paper section by 55%
+          vec4 under = vec4(0.0, 0.0, 0.0, uDimSnow * 0.55);
+          vec4 col = mix(under, vec4(paper, 1.0), aa);
+          gl_FragColor = col;
+        }
+      `,
+    });
+    const diagQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), diagMat);
+    lightScene.add(diagQuad);
+
+    // Pass 3: Night scene quad with object-fit: cover
+    const nightUniforms = {
+      uMap: { value: null },
+      uOpacity: { value: 0 },
+      uBrightness: { value: 0.72 },
+      uRect: { value: new THREE.Vector4(0.62, 0.62, 0.2, 0.2) }, // cx, cy, w, h in UV (0..1)
+      uImgAspect: { value: 16 / 9 },
+      uViewAspect: { value: W / H },
+      uAnchor: { value: new THREE.Vector2(0.70, 0.12) },
+    };
+    const nightMat = new THREE.ShaderMaterial({
+      uniforms: nightUniforms,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        uniform float uOpacity;
+        uniform float uBrightness;
+        uniform vec4 uRect;
+        uniform float uImgAspect;
+        uniform float uViewAspect;
+        uniform vec2 uAnchor;
+        varying vec2 vUv;
+        void main() {
+          if (uOpacity <= 0.001) discard;
+          // top-down screen UV
+          vec2 sp = vec2(vUv.x, 1.0 - vUv.y);
+          vec2 halfR = uRect.zw * 0.5;
+          vec2 rel = (sp - uRect.xy) / halfR;
+          if (abs(rel.x) > 1.0 || abs(rel.y) > 1.0) discard;
+          vec2 q = rel * 0.5 + 0.5; // 0..1 inside quad, top-down
+
+          // object-fit: cover using viewport aspect
+          vec2 uv = q;
+          if (uViewAspect > uImgAspect) {
+            float scale = uImgAspect / uViewAspect;
+            uv.y = (q.y - uAnchor.y) * scale + uAnchor.y;
+          } else {
+            float scale = uViewAspect / uImgAspect;
+            uv.x = (q.x - uAnchor.x) * scale + uAnchor.x;
+          }
+          uv.y = 1.0 - uv.y;
+          vec4 tex = texture2D(uMap, clamp(uv, 0.0, 1.0));
+          gl_FragColor = vec4(tex.rgb * uBrightness, uOpacity);
+        }
+      `,
+    });
+    const nightQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), nightMat);
+    nightScene.add(nightQuad);
+
+    /* Pass 4: Soft contact shadow mesh */
+    function makeShadowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(128, 64, 14, 128, 64, 120);
+      g.addColorStop(0, 'rgba(0,0,0,0.68)');
+      g.addColorStop(0.55, 'rgba(0,0,0,0.28)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 128);
+      return new THREE.CanvasTexture(c);
+    }
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: makeShadowTexture(),
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      depthTest: false,
+    });
+    const shadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.28), shadowMat);
+    shadowMesh.rotation.x = -Math.PI / 2;
+    shadowScene.add(shadowMesh);
+
+    /* =====================================================================
+       8. CURSOR TRAIL ON PAPER (10 REUSED IMAGES, 256 x 160)
+       ===================================================================== */
+    const TRAIL_SIZE = 10;
+    const trailNodes = [];
+    for (let i = 0; i < TRAIL_SIZE; i++) {
+      const img = document.createElement('img');
+      img.className = 'trail-item';
+      img.alt = '';
+      trailLayer.appendChild(img);
+      trailNodes.push({ el: img, birth: -10, x: 0, y: 0, active: false });
+    }
+    let trailIdx = 0;
+    let lastTrailX = -999, lastTrailY = -999;
+    let trailProjIdx = 0;
+
+    function spawnTrail(x, y, nowSec) {
+      if (prefersReduced) return;
+      const url = projectDataURLs[trailProjIdx % 6];
+      trailProjIdx++;
+      if (!url) return;
+      const item = trailNodes[trailIdx % TRAIL_SIZE];
+      trailIdx++;
+      item.el.src = url;
+      item.x = x;
+      item.y = y;
+      item.birth = nowSec;
+      item.active = true;
+    }
+
+    function updateTrail(nowSec) {
+      for (let i = 0; i < TRAIL_SIZE; i++) {
+        const item = trailNodes[i];
+        if (!item.active) continue;
+        const age = nowSec - item.birth;
+        if (age >= 1.0) {
+          item.active = false;
+          item.el.style.opacity = '0';
+          continue;
+        }
+        let op = 1;
+        let sc = 1;
+        if (age < 0.4) {
+          const t = age / 0.4;
+          const e = 1 - Math.pow(1 - t, 3);
+          op = e;
+          sc = lerp(0.86, 1.0, e);
+        } else if (age > 0.6) {
+          const t = (age - 0.6) / 0.4;
+          op = 1 - t;
+        }
+        item.el.style.opacity = op.toFixed(3);
+        item.el.style.transform = `translate3d(${(item.x - 128).toFixed(1)}px, ${(item.y - 80).toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
+      }
+    }
+
+    /* =====================================================================
+       9. TRICKS & INTERACTION
+       ===================================================================== */
+    const TRICKS = [
+      { name: 'jump', h: 0.26, roll: 0, spin: 0, tilt: 0 },
+      { name: 'roll', h: 0.30, roll: Math.PI * 2, spin: 0, tilt: 0 },
+      { name: 'mixed', h: 0.32, roll: Math.PI * 2, spin: Math.PI, tilt: 0 },
+      { name: 'half', h: 0.31, roll: 0, spin: Math.PI, tilt: 0 },
+      { name: 'big', h: 0.36, roll: Math.PI * 2, spin: Math.PI * 2, tilt: 0 },
+      { name: 'hard', h: 0.38, roll: Math.PI * 2, spin: -Math.PI, tilt: deg(62) },
+    ];
+    let activeTrick = null;
+    let lastAutoTrickName = '';
+    let autoTrickAccum = 0;
+    let balanceMode = 0; // 0 none, 1 nose, -1 tail
+    let balanceTimer = 0;
+    let pressTilt = 0;
+    let pressTiltTarget = 0;
+    let landingNod = 0;
+    let puffAge = 99;
+    let firstFlickDone = false;
+
+    function triggerTrick(spec) {
+      if (prefersReduced) return;
+      if (activeTrick) return;
+      const dur = 2 * Math.sqrt((2 * spec.h) / 9.81);
+      activeTrick = {
+        ...spec,
+        t: 0,
+        popDur: 0.075,
+        flightDur: dur,
+      };
+      if (!firstFlickDone) {
+        firstFlickDone = true;
+        touchHint.classList.remove('visible');
+      }
+    }
+
+    function triggerRandomAutoTrick() {
+      const options = [...TRICKS, { name: 'noseBal', bal: 1 }, { name: 'tailBal', bal: -1 }]
+        .filter(o => o.name !== lastAutoTrickName);
+      const pick = options[Math.floor(Math.random() * options.length)];
+      lastAutoTrickName = pick.name;
+      if (pick.bal) {
+        balanceMode = pick.bal;
+        balanceTimer = 0.55;
+      } else {
+        triggerTrick(pick);
+      }
+    }
+
+    // Raycaster for board & cards
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2(-10, -10);
+    let draggingBoard = false;
+    let dragStart = null;
+    let dragPoints = [];
+    let hoveredCardIdx = -1;
+    let hoveredCardUV = new THREE.Vector2(0.5, 0.5);
+    let hoveredBoard = false;
+
+    function updateNDC(clientX, clientY) {
+      pointerNDC.x = (clientX / W) * 2 - 1;
+      pointerNDC.y = -(clientY / H) * 2 + 1;
+    }
+
+    function hitBoard() {
+      raycaster.setFromCamera(pointerNDC, boardCamera);
+      const hitBox = boardModel.getObjectByName('boardHitBox');
+      if (!hitBox) return null;
+      const hits = raycaster.intersectObject(hitBox, false);
+      return hits.length ? hits[0] : null;
+    }
+
+    function hitCards() {
+      const S = window.scrollY;
+      if (S < SMap.runsStart - 400 || S > SMap.afterRuns + 200) return null;
+      raycaster.setFromCamera(pointerNDC, snowCamera);
+      const meshes = cardItems.map(c => c.mesh);
+      const hits = raycaster.intersectObjects(meshes, false);
+      return hits.length ? hits[0] : null;
+    }
+
+    function onPointerDown(e) {
+      if (lightbox.classList.contains('open')) return;
+      updateNDC(e.clientX, e.clientY);
+      const bHit = hitBoard();
+      if (bHit) {
+        draggingBoard = true;
+        dragStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+        dragPoints = [{ x: e.clientX, y: e.clientY }];
+        const localX = boardPivot.worldToLocal(bHit.point.clone()).x;
+        pressTiltTarget = clamp(-localX / 0.35, -1, 1) * deg(24);
+        canvas.style.cursor = 'grabbing';
+        if (e.pointerType === 'touch') e.preventDefault();
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
+      }
+    }
+
+    function onPointerMove(e) {
+      if (lightbox.classList.contains('open')) return;
+      updateNDC(e.clientX, e.clientY);
+
+      // Paper cursor trail
+      const S = window.scrollY;
+      const lt = getLT(S);
+      const dropY = lt + (e.clientX / W) * SMap.dropPx;
+      if (S >= SMap.diagStart && S <= SMap.priceEnd + 300 && e.clientY > dropY && !draggingBoard) {
+        const dx = e.clientX - lastTrailX;
+        const dy = e.clientY - lastTrailY;
+        if (dx * dx + dy * dy >= 400) {
+          lastTrailX = e.clientX;
+          lastTrailY = e.clientY;
+          spawnTrail(e.clientX, e.clientY, performance.now() / 1000);
+        }
+      }
+
+      if (draggingBoard && dragStart) {
+        dragPoints.push({ x: e.clientX, y: e.clientY });
+        const dx = e.clientX - dragStart.x;
+        pressTiltTarget = clamp(dx / 120, -1, 1) * deg(24);
+        if (e.pointerType === 'touch') e.preventDefault();
+        return;
+      }
+
+      const bHit = hitBoard();
+      hoveredBoard = !!bHit;
+      const cHit = !hoveredBoard ? hitCards() : null;
+      if (cHit) {
+        hoveredCardIdx = cHit.object.userData.projectIndex;
+        if (cHit.uv) hoveredCardUV.copy(cHit.uv);
+      } else {
+        hoveredCardIdx = -1;
+      }
+
+      canvas.style.cursor = hoveredBoard ? 'grab' : (hoveredCardIdx >= 0 ? 'pointer' : 'default');
+    }
+
+    function detectCircle(pts) {
+      if (pts.length < 10) return false;
+      let cx = 0, cy = 0;
+      pts.forEach(p => { cx += p.x; cy += p.y; });
+      cx /= pts.length; cy /= pts.length;
+      let totalAng = 0;
+      let minR = Infinity, maxR = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const a1 = Math.atan2(pts[i - 1].y - cy, pts[i - 1].x - cx);
+        const a2 = Math.atan2(pts[i].y - cy, pts[i].x - cx);
+        let da = a2 - a1;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        totalAng += da;
+        const r = Math.hypot(pts[i].x - cx, pts[i].y - cy);
+        if (r < minR) minR = r;
+        if (r > maxR) maxR = r;
+      }
+      return Math.abs(totalAng) > Math.PI * 1.45 && maxR > 28 && minR > maxR * 0.25;
+    }
+
+    function onPointerUp(e) {
+      if (draggingBoard && dragStart) {
+        const dx = e.clientX - dragStart.x;
+        const dy = e.clientY - dragStart.y;
+        const dist = Math.hypot(dx, dy);
+        if (detectCircle(dragPoints)) {
+          triggerTrick(TRICKS[4]); // Big
+        } else if (dist < 16) {
+          triggerTrick(TRICKS[0]); // Jump
+        } else {
+          const ang = Math.atan2(dy, dx); // radians, +y down
+          if (dy > 30 && Math.abs(dx) < Math.abs(dy) * 0.65) {
+            triggerTrick(TRICKS[0]); // pull down = Jump
+          } else if (dy > 25 && Math.abs(dx) >= Math.abs(dy) * 0.5) {
+            triggerTrick(TRICKS[5]); // down diag = Hard
+          } else if (dy < -25 && Math.abs(dx) >= Math.abs(dy) * 0.55) {
+            triggerTrick(TRICKS[4]); // up diag = Big
+          } else if (dy < -25 && Math.abs(dx) < Math.abs(dy) * 0.65) {
+            triggerTrick(TRICKS[3]); // up = Half turn
+          } else if (dx > 0) {
+            triggerTrick(TRICKS[1]); // right = Roll
+          } else {
+            triggerTrick(TRICKS[2]); // left = Mixed
+          }
+        }
+        draggingBoard = false;
+        dragStart = null;
+        dragPoints = [];
+        pressTiltTarget = 0;
+        canvas.style.cursor = hoveredBoard ? 'grab' : 'default';
+      } else if (!draggingBoard) {
+        // Click on card
+        updateNDC(e.clientX, e.clientY);
+        const cHit = hitCards();
+        if (cHit) {
+          const idx = cHit.object.userData.projectIndex;
+          const activeIdx = clamp(Math.round((window.scrollY - SMap.runsStart) / SMap.projStep), 0, 5);
+          if (idx === activeIdx) {
+            openLightbox(idx);
+          } else {
+            smoothScrollTo(SMap.runsStart + idx * SMap.projStep);
+          }
+        }
+      }
+    }
+
+    canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+
+    /* =====================================================================
+       10. LIGHTBOX (FULL-SCREEN PROJECT VIEW)
+       ===================================================================== */
+    let lbActiveIdx = -1;
+    let lbLastFocus = null;
+
+    function getCardScreenRect(idx) {
+      const item = cardItems[idx];
+      if (!item) return { left: W * 0.25, top: H * 0.25, width: W * 0.5, height: H * 0.5 };
+      const corners = [
+        new THREE.Vector3(-cardW / 2, cardH + 0.02, 0),
+        new THREE.Vector3(cardW / 2, cardH + 0.02, 0),
+        new THREE.Vector3(-cardW / 2, 0.02, 0),
+        new THREE.Vector3(cardW / 2, 0.02, 0),
+      ];
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      corners.forEach(c => {
+        c.applyMatrix4(item.pivot.matrixWorld).project(snowCamera);
+        const sx = (c.x * 0.5 + 0.5) * W;
+        const sy = (-c.y * 0.5 + 0.5) * H;
+        minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
+        minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
+      });
+      return { left: minX, top: minY, width: Math.max(40, maxX - minX), height: Math.max(25, maxY - minY) };
+    }
+
+    function openLightbox(idx) {
+      if (lbActiveIdx >= 0 || !projectDataURLs[idx]) return;
+      lbActiveIdx = idx;
+      lbLastFocus = document.activeElement;
+      const p = PROJECTS[idx];
+      lbImg.src = projectDataURLs[idx];
+      lbImg.alt = `${p.title} — ${p.left}`;
+      lbTitle.textContent = p.title;
+      lbMeta.innerHTML = `<span class="num">(${p.num})</span> ${p.left}<br>${p.second}`;
+
+      const startRect = getCardScreenRect(idx);
+      lbImg.style.transition = 'none';
+      lbImg.style.left = `${startRect.left}px`;
+      lbImg.style.top = `${startRect.top}px`;
+      lbImg.style.width = `${startRect.width}px`;
+      lbImg.style.height = `${startRect.height}px`;
+
+      lightbox.classList.remove('closing', 'show-ui');
+      lightbox.classList.add('open');
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          lbImg.style.transition = prefersReduced ? 'none' : 'left 0.62s cubic-bezier(.6,0,.15,1), top 0.62s cubic-bezier(.6,0,.15,1), width 0.62s cubic-bezier(.6,0,.15,1), height 0.62s cubic-bezier(.6,0,.15,1)';
+          lbImg.style.left = '0px';
+          lbImg.style.top = '0px';
+          lbImg.style.width = `${W}px`;
+          lbImg.style.height = `${H}px`;
+          setTimeout(() => {
+            if (lbActiveIdx === idx) lightbox.classList.add('show-ui');
+          }, prefersReduced ? 0 : 350);
+          lbClose.focus();
+        });
+      });
+    }
+
+    function closeLightbox() {
+      if (lbActiveIdx < 0) return;
+      const idx = lbActiveIdx;
+      const endRect = getCardScreenRect(idx);
+      lightbox.classList.remove('show-ui', 'open');
+      lightbox.classList.add('closing');
+      lbImg.style.transition = prefersReduced ? 'none' : 'left 0.52s cubic-bezier(.6,0,.15,1), top 0.52s cubic-bezier(.6,0,.15,1), width 0.52s cubic-bezier(.6,0,.15,1), height 0.52s cubic-bezier(.6,0,.15,1)';
+      lbImg.style.left = `${endRect.left}px`;
+      lbImg.style.top = `${endRect.top}px`;
+      lbImg.style.width = `${endRect.width}px`;
+      lbImg.style.height = `${endRect.height}px`;
+
+      setTimeout(() => {
+        lightbox.classList.remove('closing');
+        lbActiveIdx = -1;
+        if (lbLastFocus && lbLastFocus.focus) lbLastFocus.focus();
+      }, prefersReduced ? 0 : 540);
+    }
+
+    lbClose.addEventListener('click', closeLightbox);
+    lbImg.addEventListener('click', closeLightbox);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && lbActiveIdx >= 0) closeLightbox();
+      if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Space'].includes(e.code)) cancelAutoScroll();
+    });
+
+    /* =====================================================================
+       11. NAVIGATION, SMOOTH SCROLL & SLIM SCROLLBAR
+       ===================================================================== */
+    let autoScrollAnim = null;
+    function cancelAutoScroll() {
+      if (autoScrollAnim) {
+        cancelAnimationFrame(autoScrollAnim);
+        autoScrollAnim = null;
+      }
+    }
+
+    function smoothScrollTo(targetY) {
+      cancelAutoScroll();
+      targetY = clamp(targetY, 0, SMap.maxScroll);
+      if (prefersReduced) {
+        window.scrollTo(0, targetY);
+        return;
+      }
+      const startY = window.scrollY;
+      const dist = Math.abs(targetY - startY);
+      const dur = clamp(0.5 + dist * 0.00022, 0.6, 2.6) * 1000;
+      const t0 = performance.now();
+      const step = (now) => {
+        const p = clamp((now - t0) / dur, 0, 1);
+        window.scrollTo(0, lerp(startY, targetY, easeInOutCubic(p)));
+        if (p < 1) {
+          autoScrollAnim = requestAnimationFrame(step);
+        } else {
+          autoScrollAnim = null;
+        }
+      };
+      autoScrollAnim = requestAnimationFrame(step);
+    }
+
+    window.addEventListener('wheel', cancelAutoScroll, { passive: true });
+    window.addEventListener('touchstart', cancelAutoScroll, { passive: true });
+
+    document.querySelectorAll('[data-nav]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.nav;
+        if (target === 'top' || target === 'intro') smoothScrollTo(0);
+        else if (target === 'runs') smoothScrollTo(SMap.runsStart);
+        else if (target === 'price') smoothScrollTo(SMap.restStart);
+        else if (target === 'booking') smoothScrollTo(SMap.nightEnd);
+      });
+    });
+
+    skipLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      smoothScrollTo(SMap.runsStart);
+    });
+
+    priceBtn.addEventListener('click', () => {
+      smoothScrollTo(SMap.nightEnd);
+    });
+
+    const handleStatusClick = () => {
+      const S = window.scrollY;
+      if (S >= SMap.runsStart - 120 && S <= SMap.runsEnd + 180) {
+        const idx = clamp(Math.round((S - SMap.runsStart) / SMap.projStep), 0, 5);
+        openLightbox(idx);
+      }
+    };
+    statusLight.addEventListener('click', handleStatusClick);
+    statusDark.addEventListener('click', handleStatusClick);
+
+    // Custom scrollbar drag & click-to-jump
+    let sbDragging = false;
+    function updateScrollbar(S) {
+      const maxS = Math.max(1, SMap.maxScroll);
+      const ratio = H / (maxS + H);
+      const thumbH = Math.max(40, H * ratio);
+      const travel = H - thumbH;
+      const top = (clamp(S, 0, maxS) / maxS) * travel;
+      scrollThumb.style.height = `${thumbH.toFixed(1)}px`;
+      scrollThumb.style.transform = `translate3d(0, ${top.toFixed(1)}px, 0)`;
+    }
+
+    function scrollFromPointerY(clientY) {
+      const maxS = SMap.maxScroll;
+      const p = clamp(clientY / H, 0, 1);
+      cancelAutoScroll();
+      window.scrollTo(0, p * maxS);
+    }
+
+    scrollbarEl.addEventListener('pointerdown', (e) => {
+      sbDragging = true;
+      scrollbarEl.classList.add('dragging');
+      scrollFromPointerY(e.clientY);
+      try { scrollbarEl.setPointerCapture(e.pointerId); } catch (_) { }
+    });
+    scrollbarEl.addEventListener('pointermove', (e) => {
+      if (sbDragging) scrollFromPointerY(e.clientY);
+    });
+    scrollbarEl.addEventListener('pointerup', () => {
+      sbDragging = false;
+      scrollbarEl.classList.remove('dragging');
+    });
+
+    /* =====================================================================
+       12. LIVE DIAGONAL HEIGHT HELPER
+       ===================================================================== */
+    function getLT(S) {
+      const stop = SMap.diagStop;
+      const slideEnd = SMap.slideEnd;
+      const rem = SMap.remainingRise;
+      return 0.28 * H + Math.max(0, stop - S) - clamp(S - slideEnd, 0, rem);
+    }
+
+    /* =====================================================================
+       13. ENTRANCE TIMELINE STATE
+       ===================================================================== */
+    const bootTime = performance.now();
+    let entrancePhase = prefersReduced ? 'done' : 'loading';
+    let fullTime = 0;
+    let wmMoveT = 0;
+    let boardInT = 0;
+    let textFadeT = 0;
+    let scrollUnlocked = prefersReduced;
+
+    if (prefersReduced) {
+      document.body.classList.remove('scroll-locked');
+      wordmark.classList.add('loaded');
+      layoutWordmarkAndBooking();
+      document.querySelectorAll('.bar-fade').forEach(el => { el.style.opacity = '1'; });
+    } else {
+      layoutWordmarkAndBooking();
+    }
+
+    /* =====================================================================
+       14. FOLLOWER & ANIMATION STATE
+       ===================================================================== */
+    let fIntro = 0;     // 0 = intro, 1 = runs
+    let fProj = 0;      // 0..5
+    let fTurn = 0;      // 0..1
+    let fTop = 0;       // 0..1
+    let fSlide = 0;     // 0..1 along edge
+    let fBend = 0;
+    let prevScroll = window.scrollY;
+    let prevTravel = 0;
+    let leapP = 0;      // 0..1
+    let leapClock = 0;
+    let edgeWobbleT = 99;
+    let standP = 0;     // 0..1
+    let standClock = 0;
+    let rollP = 0;      // 0..1 (price -> night waiting)
+    let flyP = 0;       // 0..1 (waiting -> landing)
+    let dropAge = 99;
+    let lastActiveTime = performance.now();
+    let slowFrameCount = 0;
+    let fastMovedRecently = false;
+    let currentStatusText = '';
+    let currentStatusIsBtn = false;
+
+    const fadeOrder = [
+      ...document.querySelectorAll('.bar-brand'),
+      ...document.querySelectorAll('.bar-nav'),
+      introLines,
+      statusLight,
+      statusDark,
+      ...document.querySelectorAll('.bar-center'),
+      ...document.querySelectorAll('.bar-right'),
+    ];
+
+    /* Helper: place 3D point from screen pixel coordinates on a plane z=0 of boardCamera */
+    const tmpVec = new THREE.Vector3();
+    function screenToWorldAtDist(sx, sy, cam, dist) {
+      const ndcX = (sx / W) * 2 - 1;
+      const ndcY = -(sy / H) * 2 + 1;
+      const v = new THREE.Vector3(ndcX, ndcY, 0.5).unproject(cam);
+      const dir = v.sub(cam.position).normalize();
+      return cam.position.clone().add(dir.multiplyScalar(dist));
+    }
+
+    function worldLenForScreenPx(px, cam, dist) {
+      const fovRad = deg(cam.fov);
+      const worldH = 2 * dist * Math.tan(fovRad / 2);
+      return (px / H) * worldH;
+    }
+
+    /* =====================================================================
+       15. MAIN FRAME LOOP
+       ===================================================================== */
+    let lastFrameTime = performance.now();
+    let simTime = 0;
+
+    function tick(now) {
+      requestAnimationFrame(tick);
+      const rawDt = (now - lastFrameTime) / 1000;
+      lastFrameTime = now;
+      const dt = Math.min(rawDt, 1 / 60);
+      simTime += dt;
+
+      // Dynamic sharpness safeguard (only applies later while page rests)
+      const S = window.scrollY;
+      const dScroll = S - prevScroll;
+      const scrollVel = rawDt > 0 ? dScroll / rawDt : 0;
+      if (Math.abs(dScroll) > 0.5) {
+        lastActiveTime = now;
+        fastMovedRecently = true;
+      }
+
+      if (fastMovedRecently && rawDt > 0.022 && qualityScale > 0.65) {
+        slowFrameCount++;
+        if (slowFrameCount > 18) {
+          pendingQualityScale = qualityScale > 0.9 ? 0.8 : 0.64;
+          slowFrameCount = 0;
+        }
+      } else {
+        slowFrameCount = Math.max(0, slowFrameCount - 1);
+      }
+      if (pendingQualityScale && (now - lastActiveTime > 500)) {
+        qualityScale = pendingQualityScale;
+        pendingQualityScale = null;
+        applyCanvasSize();
+      }
+
+      // Entrance sequence
+      let boardRideOffsetX = 0;
+      let introSprayExtra = 0.0;
+      if (entrancePhase !== 'done') {
+        lastActiveTime = now;
+        const elapsed = (now - bootTime) / 1000;
+        const minFill = Math.min(1, elapsed / 1.0);
+        loadProgress = Math.min(minFill, targetLoadProgress);
+        if (assetsReady && minFill >= 1) loadProgress = 1;
+        wmFill.style.clipPath = `inset(0 ${(1 - loadProgress) * 100}% 0 0)`;
+
+        if (entrancePhase === 'loading') {
+          const smallSize = (upright ? 0.40 : 0.20) * wmTargetSize;
+          const sc = smallSize / wmTargetSize;
+          wordmarkWrap.style.transform = `translate(${W / 2}px, ${H / 2}px) translate(-50%, -50%) scale(${sc.toFixed(4)})`;
+          if (loadProgress >= 1) {
+            entrancePhase = 'hold';
+            fullTime = now;
+            assignCardTextures();
+            refreshBoardBaseTexture();
+            layoutWordmarkAndBooking();
+          }
+        } else if (entrancePhase === 'hold') {
+          const smallSize = (upright ? 0.40 : 0.20) * wmTargetSize;
+          const sc = smallSize / wmTargetSize;
+          wordmarkWrap.style.transform = `translate(${W / 2}px, ${H / 2}px) translate(-50%, -50%) scale(${sc.toFixed(4)})`;
+          if ((now - fullTime) / 1000 >= 0.12) {
+            entrancePhase = 'move';
+            wordmark.classList.add('loaded');
+            wmMoveT = 0;
+            boardInT = -1;
+            textFadeT = -1;
+          }
+        } else if (entrancePhase === 'move') {
+          wmMoveT += dt;
+          const p = clamp(wmMoveT / 0.85, 0, 1);
+          const e = easeInOutQuart(p);
+          const smallSize = (upright ? 0.40 : 0.20) * wmTargetSize;
+          const sc = Math.exp(lerp(Math.log(smallSize / wmTargetSize), 0, e));
+          const x = lerp(W / 2, wmTargetX, e);
+          const y = lerp(H / 2, wmTargetY, e);
+          wordmarkWrap.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) translate(-50%, -50%) scale(${sc.toFixed(4)})`;
+
+          if (p >= 0.45 && boardInT < 0) {
+            boardInT = 0;
+          }
+          if (boardInT >= 0) {
+            boardInT += dt;
+            const bp = clamp(boardInT / 1.35, 0, 1);
+            const be = easeOutCubic(bp);
+            boardRideOffsetX = lerp(-2.4, 0, be);
+            introSprayExtra = (1 - be) * 1.1;
+            if (boardInT >= 0.45 && textFadeT < 0) textFadeT = 0;
+          }
+          if (textFadeT >= 0) {
+            textFadeT += dt;
+            const elems = [
+              document.querySelectorAll('.bar-brand'),
+              document.querySelectorAll('.bar-nav'),
+              [introLines],
+              [statusLight, statusDark],
+              document.querySelectorAll('.bar-center'),
+              document.querySelectorAll('.bar-right'),
+            ];
+            elems.forEach((group, i) => {
+              const op = clamp((textFadeT - i * 0.08) / 0.7, 0, 1);
+              group.forEach(el => { el.style.opacity = op.toFixed(3); });
+            });
+          }
+          if (boardInT >= 1.35 && textFadeT >= 1.2) {
+            entrancePhase = 'done';
+            scrollUnlocked = true;
+            document.body.classList.remove('scroll-locked');
+            if (upright && isCoarsePointer && H >= 620 && !firstFlickDone) {
+              touchHint.classList.add('visible');
+            }
+          }
+        }
+      } else {
+        wordmarkWrap.style.transform = `translate(${wmTargetX.toFixed(2)}px, ${wmTargetY.toFixed(2)}px) translate(-50%, -50%) scale(1)`;
+      }
+
+      // If still pre-loading, draw dark clear & wait
+      if (entrancePhase === 'loading' || entrancePhase === 'hold') {
+        renderer.clear(true, true, true);
+        return;
+      }
+
+      // Update wordmark opacity as user leaves intro
+      const introFade = 1 - smoothstep(0, SMap.introToFirst * 0.65, S);
+      wordmarkWrap.style.opacity = introFade.toFixed(3);
+      if (entrancePhase === 'done') {
+        introLines.style.opacity = introFade.toFixed(3);
+      }
+
+      // Targets from scroll
+      const tIntro = clamp(S / SMap.introToFirst, 0, 1);
+      const tProj = clamp((S - SMap.runsStart) / SMap.projStep, 0, 5);
+      const tTurn = clamp((S - SMap.afterRuns) / SMap.turnLen, 0, 1);
+      const tTop = clamp((S - SMap.turnEnd) / SMap.topLen, 0, 1);
+      const tSlide = clamp((S - SMap.diagStop) / SMap.slideLen, 0, 1);
+
+      if (prefersReduced) {
+        fIntro = tIntro; fProj = tProj; fTurn = tTurn; fTop = tTop; fSlide = tSlide;
+      } else {
+        fIntro = damp(fIntro, tIntro, 3.2, dt);
+        fProj = damp(fProj, tProj, 4.0, dt);
+        fTurn = damp(fTurn, tTurn, tTurn < fTurn ? 7.0 : 3.2, dt);
+        fTop = damp(fTop, tTop, tTop < fTop ? 6.0 : 3.0, dt);
+        const slideRate = clamp((tSlide - fSlide) * 5.0, -0.7, 0.7);
+        fSlide = clamp(fSlide + slideRate * dt, 0, 1);
+      }
+
+      // World travel T
+      let T;
+      if (S <= SMap.runsEnd) {
+        T = S * (0.8 / 520);
+      } else {
+        T = SMap.runsEnd * (0.8 / 520) + Math.min(S - SMap.runsEnd, Math.max(0, SMap.diagStart - SMap.runsEnd)) * (0.8 / 520) * 0.4;
+      }
+      const speedT = dt > 0 ? (T - prevTravel) / dt : 0;
+      prevTravel = T;
+      prevScroll = S;
+
+      // Auto-trick on fast scrolling (> 1600 px/s every 500 px)
+      if (!prefersReduced && scrollUnlocked && Math.abs(scrollVel) > 1600 && S < SMap.diagStart) {
+        autoTrickAccum += Math.abs(dScroll);
+        if (autoTrickAccum >= 500) {
+          autoTrickAccum = 0;
+          triggerRandomAutoTrick();
+        }
+      } else {
+        autoTrickAccum = Math.max(0, autoTrickAccum - 200 * dt);
+      }
+
+      // Leap & stand-up progress for Light diagonal section
+      const minLeap = S >= SMap.diagStop ? clamp((S - SMap.diagStop) / (0.70 * SMap.slideLen), 0, 1) : 0;
+      if (S >= SMap.diagStop) {
+        if (leapP < 1) {
+          leapClock += dt;
+          leapP = prefersReduced ? 1 : Math.max(minLeap, clamp(leapClock / 0.62, 0, 1));
+          if (leapP >= 1 && edgeWobbleT > 5) edgeWobbleT = 0;
+        }
+      } else {
+        leapClock = Math.max(0, leapClock - dt * 2.0);
+        leapP = prefersReduced ? 0 : clamp(leapClock / 0.62, 0, 1);
+        if (leapP < 0.05) edgeWobbleT = 99;
+      }
+
+      if (edgeWobbleT < 2.0) edgeWobbleT += dt;
+      const edgeWobble = edgeWobbleT < 2.0 ? 11 * Math.exp(-11 * edgeWobbleT) * Math.sin(34 * edgeWobbleT) : 0;
+
+      // Stand-up trigger
+      const ltLive = getLT(S);
+      const distToRest = ltLive - SMap.restLT;
+      const risenAfterSlide = Math.max(0, S - SMap.slideEnd);
+      const wantsStand = S >= SMap.slideEnd && ((distToRest <= 0.5 * H && (fSlide >= 0.90 || risenAfterSlide >= 0.25 * H)) || distToRest <= 0.2 * H);
+      const minStand = S >= SMap.restStart - 0.2 * H ? clamp((S - (SMap.restStart - 0.2 * H)) / (0.2 * H), 0, 1) : 0;
+      if (wantsStand) {
+        standClock = Math.min(0.47, standClock + dt);
+        standP = prefersReduced ? 1 : Math.max(minStand, clamp(standClock / 0.47, 0, 1));
+      } else {
+        standClock = Math.max(0, standClock - dt * 2.0);
+        standP = prefersReduced ? 0 : clamp(standClock / 0.47, 0, 1);
+      }
+
+      // Price -> Night progress g
+      const g = clamp((S - SMap.nightStart) / SMap.toNight, 0, 1);
+      if (g >= 0.02) {
+        rollP = prefersReduced ? 1 : Math.max(clamp((g - 0.02) / 0.30, 0, 1), clamp(rollP + dt / 0.9, 0, 1));
+      } else {
+        rollP = prefersReduced ? 0 : clamp(rollP - dt * 1.5 / 0.9, 0, 1);
+      }
+
+      // Night picture growth (g .19 to .99)
+      const nightVis = smoothstep(0.16, 0.26, g);
+      const growT = smoothstep(0.19, 0.99, g);
+      const nightWidthFrac = prefersReduced ? (g > 0.1 ? 1.0 : 0.2) : 0.2 * Math.pow(5.0, growT);
+      const nightCenterX = lerp(upright ? 0.50 : 0.62, 0.50, growT);
+      const nightCenterY = lerp(upright ? 0.50 : 0.62, 0.50, growT);
+      const nightBrightness = lerp(0.72, 1.0, growT);
+
+      // Flight into night scene when picture is 58% wide (finished at 95%)
+      const minFly = clamp((nightWidthFrac - 0.58) / (0.95 - 0.58), 0, 1);
+      if (nightWidthFrac >= 0.58) {
+        flyP = prefersReduced ? 1 : Math.max(minFly, clamp(flyP + dt / 0.6, 0, 1));
+        if (flyP >= 1 && dropAge > 10) dropAge = 0;
+      } else {
+        flyP = prefersReduced ? 0 : clamp(flyP - dt * 1.5 / 0.6, 0, 1);
+        if (flyP < 0.05) dropAge = 99;
+      }
+      if (dropAge < 2.0) dropAge += dt;
+
+      // Update trick physics
+      let trickY = 0, trickRoll = 0, trickSpin = 0, trickPitch = 0;
+      if (activeTrick) {
+        lastActiveTime = now;
+        activeTrick.t += dt;
+        const { t, popDur, flightDur, h, roll, spin, tilt } = activeTrick;
+        if (t < popDur) {
+          const p = t / popDur;
+          trickPitch = -deg(16) * Math.sin(p * Math.PI);
+        } else {
+          const ft = (t - popDur) / flightDur;
+          if (ft >= 1) {
+            activeTrick = null;
+            landingNod = deg(7);
+            puffAge = 0;
+          } else {
+            const v0 = 0.5 * 9.81 * flightDur;
+            const fSec = t - popDur;
+            trickY = Math.max(0, v0 * fSec - 0.5 * 9.81 * fSec * fSec);
+            // Nose rises first
+            trickPitch = Math.sin(ft * Math.PI) * (tilt || deg(14)) * (ft < 0.5 ? 1 : 0.7);
+            // Roll takes 60% with 3.5 deg overshoot
+            const rP = clamp(ft / 0.60, 0, 1);
+            const rOvershoot = roll !== 0 ? Math.sin(rP * Math.PI) * deg(3.5) : 0;
+            trickRoll = roll * easeInOutCubic(rP) + rOvershoot;
+            // Spin takes 66% with 3.5 deg overshoot
+            const sP = clamp(ft / 0.66, 0, 1);
+            const sOvershoot = spin !== 0 ? Math.sin(sP * Math.PI) * deg(3.5) : 0;
+            trickSpin = spin * easeInOutCubic(sP) + sOvershoot;
+            // Keep board off snow mid-roll
+            trickY += Math.abs(Math.sin(trickRoll)) * 0.08;
+          }
+        }
+      }
+      if (balanceTimer > 0) {
+        balanceTimer -= dt;
+        trickPitch += balanceMode * deg(16) * smoothstep(0, 0.12, 0.55 - Math.abs(balanceTimer - 0.275));
+      }
+      pressTilt = damp(pressTilt, pressTiltTarget, 10, dt);
+      landingNod = damp(landingNod, 0, 11, dt);
+      if (puffAge < 2.0) puffAge += dt;
+
+      // Update Snow Uniforms
+      snowUniforms.uTravel.value = T;
+      snowUniforms.uIntroBlend.value = 1 - smoothstep(0, 0.85, fIntro);
+      snowUniforms.uTime.value = simTime;
+      const activeIdx = clamp(Math.round(fProj), 0, 5);
+      const glowTarget = new THREE.Color(PROJECTS[activeIdx].glow);
+      snowUniforms.uGlowColor.value.lerp(glowTarget, 1 - Math.exp(-5 * dt));
+      snowUniforms.uGlowIntensity.value = smoothstep(0.15, 0.85, fIntro) * (1 - smoothstep(0.2, 0.8, fTurn));
+
+      sprayUniforms.uTravel.value = T;
+      sprayUniforms.uSpeed.value = speedT * 2.2;
+      sprayUniforms.uIntroSpray.value = introSprayExtra + (1 - fIntro) * 0.22;
+      sprayUniforms.uScale.value = Math.min(2, renderer.getPixelRatio());
+      puffUniforms.uAge.value = puffAge;
+      puffUniforms.uScale.value = Math.min(2, renderer.getPixelRatio());
+
+      // Camera blending (dark section)
+      const fov = lerp(20, 29, smoothstep(0.05, 0.85, fTurn));
+      snowCamera.fov = fov;
+      snowCamera.aspect = W / H;
+      snowCamera.updateProjectionMatrix();
+
+      const elevIntro = deg(upright ? 28 : 25);
+      const azimIntro = deg(29);
+      const distIntro = upright ? 1.95 : 1.75;
+
+      const elevRuns = deg(upright ? 9 : 7);
+      const azimRuns = deg(0);
+      const distRuns = upright ? 2.1 : 1.85;
+
+      const elevTurn = deg(16);
+      const distTurn = 2.65;
+
+      const elevTop = deg(90);
+      const distTop = 4.3;
+
+      let elev = lerp(elevIntro, elevRuns, fIntro);
+      let azim = lerp(azimIntro, azimRuns, fIntro);
+      let camDist = Math.exp(lerp(Math.log(distIntro), Math.log(distRuns), fIntro));
+
+      elev = lerp(elev, elevTurn, fTurn);
+      camDist = Math.exp(lerp(Math.log(camDist), Math.log(distTurn), fTurn));
+
+      elev = lerp(elev, elevTop, fTop);
+      camDist = Math.exp(lerp(Math.log(camDist), Math.log(distTop), fTop));
+
+      const targetX = lerp(0, 0.42, fTop);
+      const lookY = lerp(0.02, 0.22, fIntro * (1 - fTurn * 0.85));
+      const camX = targetX + Math.sin(azim) * Math.cos(elev) * camDist;
+      const camY = lookY + Math.max(0.04, Math.sin(elev) * camDist);
+      const camZ = Math.cos(azim) * Math.cos(elev) * camDist;
+      snowCamera.position.set(camX, camY, camZ);
+      snowCamera.lookAt(targetX, lookY, 0);
+
+      // Sync shadow & board cameras to snowCamera initially
+      boardCamera.fov = fov;
+      boardCamera.aspect = W / H;
+      boardCamera.position.copy(snowCamera.position);
+      boardCamera.quaternion.copy(snowCamera.quaternion);
+      boardCamera.updateProjectionMatrix();
+
+      shadowCameraPose();
+      function shadowCameraPose() {
+        shadowCam.fov = boardCamera.fov;
+        shadowCam.aspect = W / H;
+        shadowCam.position.copy(boardCamera.position);
+        shadowCam.quaternion.copy(boardCamera.quaternion);
+        shadowCam.updateProjectionMatrix();
+      }
+
+      // Update Project Cards ring
+      const cardRadius = 2.2;
+      const angleStep = upright ? 1.17 : 1.0;
+      const rawBend = 1 - Math.exp(-Math.pow((scrollVel / SMap.projStep) / 2.6, 2));
+      fBend = damp(fBend, prefersReduced ? 0 : rawBend, rawBend > fBend ? 14 : 9, dt);
+      const cardsAlpha = smoothstep(0.12, 0.92, fIntro) * (1 - smoothstep(0.05, 0.55, fTurn));
+
+      cardItems.forEach((item, idx) => {
+        const rel = idx - fProj;
+        const ang = rel * angleStep;
+        const p = PROJECTS[idx];
+        const x = Math.sin(ang) * cardRadius + (upright ? 0 : p.side * 0.545 * (1 - Math.min(1, Math.abs(rel))));
+        const z = -Math.cos(ang) * cardRadius;
+        item.pivot.position.set(x, 0, z);
+        item.pivot.rotation.y = -ang * 0.65;
+        item.pivot.scale.setScalar(upright ? 0.88 : 0.95);
+        // Tip up from floor between intro and first project
+        item.mesh.rotation.x = lerp(-Math.PI / 2, 0, fIntro);
+        item.titleMesh.rotation.x = lerp(-Math.PI / 2, 0, fIntro);
+        item.titleMesh.position.set(
+          upright ? 0 : -p.side * 0.52,
+          upright ? cardH + 0.24 : cardH * 0.45,
+          upright ? -0.15 : -0.36
+        );
+
+        const focus = clamp(1 - Math.abs(rel), 0, 1);
+        const distFade = smoothstep(0, 1, clamp(1 - 1.25 * Math.abs(rel) * 0.48, 0, 1));
+        item.mat.uniforms.uOpacity.value = cardsAlpha;
+        item.mat.uniforms.uFocus.value = focus;
+        item.mat.uniforms.uBend.value = fBend;
+        item.mat.uniforms.uHover.value = damp(item.mat.uniforms.uHover.value, hoveredCardIdx === idx ? 1 : 0, 10, dt);
+        if (hoveredCardIdx === idx) item.mat.uniforms.uHoverUV.value.copy(hoveredCardUV);
+        item.mat.uniforms.uTime.value = simTime;
+
+        item.mirrorMat.uniforms.uOpacity.value = cardsAlpha;
+        item.mirrorMat.uniforms.uFocus.value = focus;
+        item.titleMat.opacity = cardsAlpha * distFade;
+
+        // Project labels DOM
+        const lg = labelGroups[idx];
+        const op = cardsAlpha * smoothstep(0.35, 0.95, focus);
+        if (op > 0.01) {
+          lg.grp.style.opacity = op.toFixed(3);
+          const tl = new THREE.Vector3(-cardW / 2, cardH + 0.08, 0).applyMatrix4(item.pivot.matrixWorld).project(snowCamera);
+          const lx = (tl.x * 0.5 + 0.5) * W;
+          const ly = (-tl.y * 0.5 + 0.5) * H - 22;
+          const hdrFade = smoothstep(55, 110, ly);
+          lg.lblL.style.opacity = hdrFade.toFixed(3);
+          lg.lblL.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
+
+          const tt = new THREE.Vector3(0, upright ? 0.24 : 0.26, 0).add(item.titleMesh.position).applyMatrix4(item.pivot.matrixWorld).project(snowCamera);
+          const rx = (tt.x * 0.5 + 0.5) * W;
+          const ry = (-tt.y * 0.5 + 0.5) * H - 22;
+          lg.lblR.style.opacity = smoothstep(55, 110, ry).toFixed(3);
+          lg.lblR.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+        } else {
+          lg.grp.style.opacity = '0';
+        }
+      });
+
+      // Compute board pose across all 4 sections
+      let wLightRig = smoothstep(0.15, 0.85, leapP);
+      let wNightRig = flyP;
+
+      if (leapP < 0.001 && standP < 0.001) {
+        // Dark snow / intro / runs / turn / top
+        const baseRotY = lerp(0, Math.PI / 2, fTurn);
+        boardPivot.position.set(
+          boardRideOffsetX + lerp(0, 0.14, fTurn) * 0,
+          0.02 + trickY,
+          0
+        );
+        boardPivot.rotation.order = 'YXZ';
+        boardPivot.rotation.set(
+          trickRoll * 0.12 + landingNod,
+          baseRotY + trickSpin,
+          pressTilt + trickPitch + (trickRoll * 0.88)
+        );
+        // Better roll around lengthwise X axis
+        boardPivot.rotation.x = trickRoll + landingNod * 0.4;
+        boardPivot.rotation.z = pressTilt + trickPitch;
+        boardPivot.scale.setScalar(1);
+
+        shadowMesh.position.set(boardPivot.position.x, 0.003, boardPivot.position.z);
+        shadowMesh.rotation.set(-Math.PI / 2, 0, baseRotY);
+        const sFade = clamp(1 - trickY * 1.9, 0.15, 1);
+        shadowMesh.scale.set(1 + trickY * 0.8, 1 + trickY * 0.8, 1);
+        shadowMat.opacity = 0.55 * sFade * (1 - smoothstep(0.5, 1, fTop) * 0.3);
+      } else {
+        // Switch boardCamera to clean orthographic-feel framing for exact screen-space choreography
+        boardCamera.fov = 26;
+        boardCamera.aspect = W / H;
+        boardCamera.position.set(0, 0, 3.2);
+        boardCamera.lookAt(0, 0, 0);
+        boardCamera.updateProjectionMatrix();
+        shadowCameraPose();
+
+        // 1) Slide contact point on diagonal edge
+        const slideStartX = upright ? 0.22 * W : 0.16 * W;
+        const slideEndX = upright ? 0.62 * W : 0.36 * W;
+        const edgeX = lerp(slideStartX, slideEndX, fSlide);
+        const rawEdgeY = ltLive + (edgeX / W) * SMap.dropPx + edgeWobble * Math.sin((edgeX / W) * Math.PI);
+        const edgeY = Math.max(rawEdgeY, lerp(rawEdgeY, 0.24 * H, smoothstep(0.24 * H + 50, 0.24 * H, rawEdgeY)));
+
+        // Start point (top view resting position)
+        const startPos = screenToWorldAtDist(0.62 * W, 0.5 * H, boardCamera, 3.2);
+        const edgePos = screenToWorldAtDist(edgeX, edgeY, boardCamera, 3.2);
+        const slideScale = worldLenForScreenPx((upright ? 0.48 : 0.28) * W, boardCamera, 3.2) / 0.8;
+
+        // Leap arc
+        const eLeap = easeOutCubic(leapP);
+        const leapArcY = Math.sin(leapP * Math.PI) * 0.28;
+        const crouch = leapP < 0.15 ? deg(27) * Math.sin((leapP / 0.15) * Math.PI) : 0;
+
+        let bx = lerp(startPos.x, edgePos.x, eLeap);
+        let by = lerp(startPos.y, edgePos.y, eLeap) + leapArcY;
+        let bz = 0;
+        let brx = lerp(deg(80), deg(-90), eLeap) + crouch * 0.2;
+        let bry = lerp(0, deg(0), eLeap);
+        let brz = lerp(0, deg(-56.5), eLeap) + landingNod * 0.6;
+        let bs = lerp(1.0, slideScale * 0.82, eLeap);
+
+        // 2) Stand-up next to price
+        if (standP > 0) {
+          const eStand = easeOutCubic(standP);
+          const bounce = standP > 0.7 ? Math.sin(((standP - 0.7) / 0.3) * Math.PI) * 0.05 : 0;
+          if (upright) {
+            const pPos = screenToWorldAtDist(0.50 * W, 0.285 * H, boardCamera, 3.2);
+            const pScale = worldLenForScreenPx(0.80 * W, boardCamera, 3.2) / 0.8;
+            bx = lerp(bx, pPos.x, eStand);
+            by = lerp(by, pPos.y, eStand) + Math.sin(eStand * Math.PI) * 0.12;
+            brx = lerp(brx, deg(90), eStand);
+            bry = lerp(bry, 0, eStand);
+            brz = lerp(brz, 0, eStand);
+            bs = lerp(bs, pScale, eStand) * (1 + bounce);
+          } else {
+            const pPos = screenToWorldAtDist(0.162 * W, 0.525 * H, boardCamera, 3.2);
+            const pScale = worldLenForScreenPx(0.70 * H, boardCamera, 3.2) / 0.8;
+            bx = lerp(bx, pPos.x, eStand);
+            by = lerp(by, pPos.y, eStand) + Math.sin(eStand * Math.PI) * 0.1;
+            brx = lerp(brx, deg(90), eStand);
+            bry = lerp(bry, 0, eStand);
+            brz = lerp(brz, deg(90), eStand) + bounce * deg(5);
+            bs = lerp(bs, pScale, eStand) * (1 + bounce);
+          }
+        }
+
+        // 3) Price -> Waiting above night scene (with 1 full roll)
+        if (rollP > 0) {
+          const eRoll = easeInOutCubic(rollP);
+          const wPos = screenToWorldAtDist((upright ? 0.50 : 0.60) * W, (upright ? 0.24 : 0.205) * H, boardCamera, 3.2);
+          const wScale = worldLenForScreenPx((upright ? 0.72 : 0.32) * W, boardCamera, 3.2) / 0.8;
+          bx = lerp(bx, wPos.x, eRoll);
+          by = lerp(by, wPos.y, eRoll);
+          brx = lerp(brx, deg(18) + Math.PI * 2 * eRoll, eRoll);
+          bry = lerp(bry, deg(-14), eRoll);
+          brz = lerp(brz, 0, eRoll);
+          bs = lerp(bs, wScale, eRoll);
+        }
+
+        // 4) Fly into night scene & drop 6cm with 2 small bounces
+        if (flyP > 0) {
+          const eFly = 1 - Math.pow(1 - flyP, 2);
+          const rPos = screenToWorldAtDist((upright ? 0.50 : 0.70) * W, (upright ? 0.80 : 0.765) * H, boardCamera, 3.2);
+          const rScale = worldLenForScreenPx((upright ? 0.80 : 0.40) * W, boardCamera, 3.2) / 0.8;
+          let dropY = 0.14 * (1 - eFly);
+          if (flyP >= 1 && dropAge < 0.7) {
+            dropY = Math.abs(Math.cos(dropAge * 14)) * Math.exp(-dropAge * 5.2) * 0.055;
+          }
+          bx = lerp(bx, rPos.x, eFly);
+          by = lerp(by, rPos.y, eFly) + dropY;
+          brx = lerp(brx, deg(upright ? 17 : 14), eFly);
+          bry = lerp(bry, deg(-19), eFly);
+          brz = lerp(brz, 0, eFly);
+          bs = lerp(bs, rScale, eFly);
+        }
+
+        boardPivot.position.set(bx, by, bz);
+        boardPivot.rotation.set(brx + trickRoll, bry + trickSpin, brz + pressTilt + trickPitch);
+        boardPivot.scale.setScalar(bs);
+
+        shadowMesh.position.set(bx + 0.02, by - 0.09, -0.05);
+        shadowMesh.rotation.set(0, 0, brz);
+        shadowMesh.scale.set(bs * 1.15, bs * 0.9, 1);
+        const shadowOp = flyP > 0 ? smoothstep(0.65, 1, flyP) * 0.52 : smoothstep(0.25, 0.95, standP) * 0.22;
+        shadowMat.opacity = shadowOp;
+      }
+
+      applyLightRig(wLightRig, wNightRig);
+
+      // Update diagonal shader uniforms
+      diagUniforms.uRes.value.set(W, H);
+      diagUniforms.uLT.value = ltLive;
+      diagUniforms.uDrop.value = SMap.dropPx;
+      diagUniforms.uWobble.value = edgeWobble;
+      diagUniforms.uDimSnow.value = smoothstep(SMap.diagStart, SMap.diagStop, S);
+      diagUniforms.uPaperDim.value = lerp(1.0, 0.70, smoothstep(0, 0.22, g));
+
+      // Clip dark bar along the exact live diagonal edge
+      const lyPct = (ltLive / H) * 100;
+      const ryPct = ((ltLive + SMap.dropPx) / H) * 100;
+      barDark.style.clipPath = `polygon(0 ${lyPct.toFixed(2)}%, 100% ${ryPct.toFixed(2)}%, 100% 100%, 0 100%)`;
+
+      // Price DOM fade & position
+      const priceAlpha = smoothstep(SMap.slideEnd - 0.2 * H, SMap.restStart, S) * (1 - smoothstep(0, 0.15, g));
+      priceContent.style.opacity = priceAlpha.toFixed(3);
+      priceContent.style.transform = `translate3d(0, ${Math.max(0, ltLive - SMap.restLT).toFixed(1)}px, 0)`;
+
+      // Bars fade during price->night transition
+      if (entrancePhase === 'done') {
+        const barFadeOut = 1 - smoothstep(0.0, 0.15, g);
+        const barFadeIn = smoothstep(0.83, 0.89, g);
+        const barOp = g > 0.5 ? barFadeIn : barFadeOut;
+        barLight.style.opacity = barOp.toFixed(3);
+        barDark.style.opacity = (barOp * (1 - smoothstep(0.15, 0.25, g))).toFixed(3);
+      }
+
+      // Update Night quad uniforms
+      const useNightTex = upright ? nightTallTex : nightWideTex;
+      if (useNightTex) {
+        nightUniforms.uMap.value = useNightTex;
+        const img = upright ? nightTallImg : nightWideImg;
+        nightUniforms.uImgAspect.value = img ? (img.width || img.naturalWidth || 16) / (img.height || img.naturalHeight || 9) : 16 / 9;
+      }
+      nightUniforms.uOpacity.value = nightVis;
+      nightUniforms.uBrightness.value = nightBrightness;
+      nightUniforms.uViewAspect.value = W / H;
+      nightUniforms.uAnchor.value.set(upright ? 0.62 : 0.70, 0.12);
+      const quadH = nightWidthFrac * 1.0; // cover height scales proportionally
+      nightUniforms.uRect.value.set(nightCenterX, nightCenterY, nightWidthFrac, quadH);
+
+      // Booking DOM scales inside the night picture
+      bookingWrap.style.opacity = nightVis.toFixed(3);
+      const bScale = nightWidthFrac;
+      const bTx = (nightCenterX - 0.5) * W;
+      const bTy = (nightCenterY - 0.5) * H;
+      bookingWrap.style.transform = `translate3d(${bTx.toFixed(1)}px, ${bTy.toFixed(1)}px, 0) scale(${bScale.toFixed(4)})`;
+
+      // Status line text
+      let stText = '(01) Oslo or online';
+      let stBtn = false;
+      if (g > 0.80) {
+        stText = '(04) Booking';
+      } else if (S >= SMap.afterRuns) {
+        stText = '(03) One fee';
+      } else if (S >= SMap.runsStart - 120) {
+        const p = PROJECTS[activeIdx];
+        stText = `${p.title} / Large view`;
+        stBtn = true;
+      }
+      if (stText !== currentStatusText || stBtn !== currentStatusIsBtn) {
+        currentStatusText = stText;
+        currentStatusIsBtn = stBtn;
+        statusLight.textContent = stText;
+        statusDark.textContent = stText;
+        statusLight.classList.toggle('is-btn', stBtn);
+        statusDark.classList.toggle('is-btn', stBtn);
+      }
+
+      // Cursor trail update
+      updateTrail(now / 1000);
+
+      // Scrollbar thumb
+      updateScrollbar(S);
+
+      // MULTI-PASS RENDER
+      renderer.clear(true, true, true);
+
+      // Pass 1: Snow world (skip when fully covered by paper)
+      if (ltLive > -10 && g < 0.99) {
+        renderer.render(snowScene, snowCamera);
+      }
+
+      // Pass 2: Light diagonal section
+      if (ltLive < H + 10) {
+        renderer.clearDepth();
+        renderer.render(lightScene, orthoCam);
+      }
+
+      // Pass 3: Night picture
+      if (nightVis > 0.001) {
+        renderer.clearDepth();
+        renderer.render(nightScene, orthoCam);
+      }
+
+      // Pass 4: Contact shadow
+      if (shadowMat.opacity > 0.01) {
+        renderer.clearDepth();
+        renderer.render(shadowScene, shadowCam);
+      }
+
+      // Pass 5: Board (always in front of everything except page text)
+      renderer.clearDepth();
+      renderer.render(boardScene, boardCamera);
+    }
+
+    /* Resize listener (debounced, never resize mid-scroll) */
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        computeScrollMap();
+        applyCanvasSize();
+        layoutWordmarkAndBooking();
+      }, 120);
+    });
+
+    /* Start loading assets and rendering */
+    loadAllAssets();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+
+</html>
